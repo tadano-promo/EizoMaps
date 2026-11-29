@@ -790,6 +790,7 @@
       return gcalCall({ action: 'my_events', from: row.starts_on, to: row.ends_on }).then(function (d) {
         return (d.events || []).filter(function (g) {
           if (skip && g.id === skip) return false;
+          if (!g.start_time && !gcal.warn_allday) return false;   // 終日の予定（毎月のメモなど）は、設定でオンにした人だけ確かめる
           var r = rangeOf(g.start_day, g.end_day, g.start_time, g.end_time);
           return mine.s < r.e && r.s < mine.e;
         });
@@ -923,6 +924,7 @@
       }
       EM.$('#gcalPush').checked = !!gcal.sync_push;
       EM.$('#gcalPull').checked = !!gcal.sync_pull;
+      EM.$('#gcalWarnAllday').checked = !!gcal.warn_allday;
       var nAcct = 1 + (gcal.accounts || []).length;
       var parts = [nAcct > 1 ? 'Google アカウント ' + nAcct + 'つと連携中' : (gcal.google_email || 'Google アカウント') + ' と連携中'];
       parts.push(gcal.last_sync_at ? '最終同期: ' + syncTime(gcal.last_sync_at) : 'まだ同期していません');
@@ -1155,6 +1157,15 @@
     }
     EM.$('#gcalPush').addEventListener('change', syncSubVisibility);
     EM.$('#gcalPull').addEventListener('change', syncSubVisibility);
+    // 終日の予定とも重なりを確かめるか（人それぞれ。すぐ保存する）
+    EM.$('#gcalWarnAllday').addEventListener('change', function () {
+      var on = this.checked;
+      sb.rpc('set_calendar_warn_allday', { p_on: on }).then(function (r) {
+        if (r.error) throw r.error;
+        if (gcal) gcal.warn_allday = on;
+        EM.toast(on ? '終日の予定とも、重なりを確かめます' : '終日の予定は、重なりを確かめません');
+      }).catch(function (e) { EM.notice(msg, EM.errorText(e), 'error'); });
+    });
 
     EM.$('#gcalConnectBtn').addEventListener('click', function () {
       EM.notice(msg, '');
