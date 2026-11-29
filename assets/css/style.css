@@ -2586,3 +2586,12 @@ h1 .help-q { width: 26px; height: 26px; font-size: 15px; }
 .gantt__stepspan { position: absolute; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; background: var(--bar, #9aa0b5); opacity: .45; }
 .gantt__stepspan.is-cut-l { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .gantt__stepspan.is-cut-r { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+
+/* スケジュール：繰り返しと「◯日後」（2026-11-29） */
+.ev-follow { border: 1px solid var(--border); border-radius: var(--radius-s); padding: 8px 14px; margin: 0 0 12px; }
+.ev-follow summary { cursor: pointer; }
+.ev-follow[open] summary { margin-bottom: 10px; }
+.ev-follow__row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ev-follow__days { width: 5.5em; }
+.ev-follow__kind { width: auto; min-width: 8em; }
+.ev-follow__title { flex: 1 1 12em; }

@@ -115,6 +115,30 @@
             <input type="time" id="evEndTime">
           </label>
         </div>
+        <div id="evSeriesBox">
+          <div class="row">
+            <label class="field">
+              <span class="label">繰り返し</span>
+              <select id="evRepeat">
+                <option value="">繰り返さない</option>
+                <option value="w1">毎週</option>
+                <option value="w2">2週間ごと</option>
+                <option value="m1">毎月（同じ日）</option>
+              </select>
+            </label>
+            <label class="field" id="evRepeatCountRow" hidden>
+              <span class="label">回数 <span class="muted">（この回をふくめて・2〜26回）</span></span>
+              <input type="number" id="evRepeatCount" min="2" max="26" value="6" inputmode="numeric">
+            </label>
+          </div>
+          <p class="hint" id="evRepeatHint" hidden></p>
+          <details class="ev-follow" id="evFollow">
+            <summary>この予定の「◯日後」にも、予定を入れる<span class="muted">（例：広告を始めた3日後・5日後に、初動チェック）</span></summary>
+            <div id="evFollowRows" class="stack"></div>
+            <div class="form-actions"><button type="button" class="btn btn--sm" id="evFollowAdd">＋ もう1つ足す</button></div>
+            <p class="hint">もとの予定の日を、あとで動かしたときは、「◯日後」の予定も一緒に動かすかを聞きます。</p>
+          </details>
+        </div>
         <label class="field">
           <span class="label">場所 <span class="muted">（120文字まで・任意）</span></span>
           <input type="text" id="evLocation" maxlength="120" placeholder="例：都内スタジオ">

@@ -9,7 +9,7 @@
     if (!sb) return;
 
     var ROW = 34;                 // 1日ぶんの高さ(px)。CSS の grid-auto-rows と合わせる
-    var EV_COLS = 'id,owner_user_id,project_id,sched_project_id,kind,kind_label,title,note,location,starts_on,ends_on,start_time,end_time,busy,visibility,color';
+    var EV_COLS = 'id,owner_user_id,project_id,sched_project_id,kind,kind_label,series_id,series_role,series_offset,title,note,location,starts_on,ends_on,start_time,end_time,busy,visibility,color';
 
     var KINDS = EM.KINDS;   // 種別の元は app.js（2026-11-29 に1か所へまとめた）
     function kindLabel(k) { for (var i = 0; i < KINDS.length; i++) if (KINDS[i][0] === k) return KINDS[i][1]; return k; }
@@ -362,6 +362,17 @@
       KINDS.forEach(function (k) { kind.appendChild(el('option', { value: k[0], text: k[1] })); });
       EM.$('#evProject').addEventListener('change', syncVisibilityRow);
       EM.$('#evKind').addEventListener('change', syncKindRow);
+      EM.$('#evRepeat').addEventListener('change', syncRepeatRow);
+      EM.$('#evRepeatCount').addEventListener('input', syncRepeatRow);
+      EM.$('#evStart').addEventListener('change', syncRepeatRow);
+      EM.$('#evFollowAdd').addEventListener('click', function () {
+        var n = document.querySelectorAll('#evFollowRows .ev-follow__row').length;
+        if (n >= 5) { EM.toast('一度に入れられるのは5つまでです', 'error'); return; }
+        EM.$('#evFollowRows').appendChild(followRow(n === 0 ? 3 : n === 1 ? 5 : 7));
+      });
+      EM.$('#evFollow').addEventListener('toggle', function () {
+        if (this.open && !document.querySelector('#evFollowRows .ev-follow__row')) EM.$('#evFollowRows').appendChild(followRow(3));
+      });
       EM.$('#evProjOngoing').addEventListener('change', function () {
         EM.$('#evProjEnd').disabled = this.checked;
         if (this.checked) EM.$('#evProjEnd').value = '';
@@ -410,6 +421,56 @@
       EM.$('#evTitle').placeholder = EM.KIND_HINT[k] || '例：撮影1日目';
     }
 
+    /* ---- 繰り返しと、「◯日後」に続く予定（2026-11-29 翠くん）----
+       例：2週間に1回の定例の打合せ／広告を始めた3日後・5日後の初動チェック。
+       どちらも、1回ずつの予定としてまとめて作る（1つずつ動かせる。Google にも1つずつ出る） */
+    var editing = null;   // いま編集している予定（新しく作るときは null）
+    function addDaysYmd(s, n) { var p = s.split('-'); return ymd(new Date(+p[0], +p[1] - 1, +p[2] + n)); }
+    function addMonthsYmd(s, n) {
+      var p = s.split('-'), y = +p[0], m = +p[1] - 1 + n, d = +p[2];
+      var last = new Date(y, m + 1, 0).getDate();     // その月の末日（31日の予定は、短い月では末日にする）
+      return ymd(new Date(y, m, Math.min(d, last)));
+    }
+    function repeatDates(start, mode, count) {
+      var out = [];
+      for (var i = 1; i < count; i++) out.push(mode === 'm1' ? addMonthsYmd(start, i) : addDaysYmd(start, (mode === 'w2' ? 14 : 7) * i));
+      return out;
+    }
+    function syncRepeatRow() {
+      var mode = EM.$('#evRepeat').value, on = !!mode;
+      EM.$('#evRepeatCountRow').hidden = !on;
+      var hint = EM.$('#evRepeatHint'); hint.hidden = !on;
+      if (!on) return;
+      var n = Math.max(2, Math.min(26, parseInt(EM.$('#evRepeatCount').value, 10) || 2));
+      var st = EM.$('#evStart').value;
+      if (!st) { hint.textContent = ''; return; }
+      var ds = repeatDates(st, mode, n);
+      hint.textContent = 'この回のあと、' + ds.slice(0, 3).map(function (x) { return x.slice(5).replace('-', '/'); }).join('・') + (ds.length > 3 ? ' … ' : '')
+        + (ds.length > 3 ? ds[ds.length - 1].slice(5).replace('-', '/') : '') + ' に同じ予定を入れます（ぜんぶで' + n + '回）。回数が終わったら、また足せます。';
+    }
+    function followRow(days, kindV, title) {
+      var d = el('input', { type: 'number', min: '1', max: '366', value: String(days || 3), inputmode: 'numeric', class: 'ev-follow__days', 'aria-label': '何日後' });
+      var k = el('select', { class: 'ev-follow__kind', 'aria-label': '種別' });
+      KINDS.forEach(function (x) { if (x[0] !== 'private') k.appendChild(el('option', { value: x[0], text: x[1] })); });
+      k.value = kindV || 'review';
+      var t = el('input', { type: 'text', maxlength: '100', class: 'ev-follow__title', placeholder: '件名（例：広告の初動チェック）', value: title || '' });
+      var row = el('div', { class: 'ev-follow__row' }, [d, el('span', { class: 'small', text: '日後に' }), k, t,
+        el('button', { type: 'button', class: 'btn btn--sm btn--ghost', text: '消す', onclick: function () { row.remove(); } })]);
+      return row;
+    }
+    function followValues() {
+      return Array.prototype.slice.call(document.querySelectorAll('#evFollowRows .ev-follow__row')).map(function (r) {
+        var k = r.querySelector('.ev-follow__kind').value;
+        return { days: parseInt(r.querySelector('.ev-follow__days').value, 10), kind: k, title: r.querySelector('.ev-follow__title').value.trim() || kindLabel(k) };
+      }).filter(function (f) { return f.days >= 1 && f.days <= 366; });
+    }
+    function resetSeries(show) {
+      EM.$('#evSeriesBox').hidden = !show;
+      EM.$('#evRepeat').value = ''; EM.$('#evRepeatCount').value = '6';
+      EM.clear(EM.$('#evFollowRows')); EM.$('#evFollow').open = false;
+      syncRepeatRow();
+    }
+
     function openNew() {
       EM.$('#eventFormTitle').textContent = '予定を追加';
       EM.$('#evId').value = '';
@@ -433,6 +494,7 @@
       EM.$('#evVisibility').checked = false;
       EM.$('#evDeleteBtn').hidden = true;
       EM.$('#evDayLink').hidden = true;
+      editing = null; resetSeries(true);
       syncVisibilityRow(); syncKindRow();
       showForm();
     }
@@ -456,6 +518,7 @@
       EM.$('#evDeleteBtn').hidden = false;
       EM.$('#evDayLink').href = '/schedule/day.html?d=' + e.starts_on;
       EM.$('#evDayLink').hidden = false;
+      editing = e; resetSeries(false);   // 繰り返し・◯日後は、新しく作るときだけ選べる
       syncVisibilityRow(); syncKindRow();
       showForm();
     }
@@ -528,14 +591,54 @@
         if (!ok) { btn.removeAttribute('aria-busy'); return; }
         return go();
       });
+      // 新しく作るとき：繰り返しと「◯日後」の予定を、1回ずつの予定としてまとめて用意する
+      var extraCount = 0;
+      function buildRows() {
+        if (id) return row;
+        var mode = EM.$('#evRepeat').value, follows = followValues();
+        if (!mode && !follows.length) return row;
+        var rows = [], len = EM.dayDiff ? EM.dayDiff(row.starts_on, row.ends_on) : 0;
+        var starts0 = [row.starts_on];
+        if (mode) starts0 = starts0.concat(repeatDates(row.starts_on, mode, Math.max(2, Math.min(26, parseInt(EM.$('#evRepeatCount').value, 10) || 2))));
+        var repId = mode ? crypto.randomUUID() : null;
+        starts0.forEach(function (st) {
+          var base = Object.assign({}, row, { starts_on: st, ends_on: addDaysYmd(st, len) });
+          var folId = follows.length ? crypto.randomUUID() : null;
+          // 繰り返しと「◯日後」を両方選んだときは、「◯日後」の組を優先して覚える（もとの日を動かしたら一緒に動かせるように）
+          base.series_id = folId || repId; base.series_role = folId ? 'base' : 'repeat'; base.series_offset = null;
+          rows.push(base);
+          follows.forEach(function (f) {
+            var fd = addDaysYmd(st, f.days);
+            rows.push(Object.assign({}, row, { kind: f.kind, kind_label: null, title: f.title, starts_on: fd, ends_on: fd,
+              start_time: null, end_time: null, location: null, note: null, series_id: folId, series_role: 'follow', series_offset: f.days }));
+          });
+        });
+        extraCount = rows.length - 1;
+        return rows;
+      }
+      // 編集のとき：もとの予定（◯日後の予定が付いているもの）の日を動かしたら、続く予定も同じだけ動かすかを聞く
+      function shiftFollows() {
+        if (!id || !editing || editing.series_role !== 'base' || !editing.series_id || editing.starts_on === row.starts_on) return Promise.resolve();
+        return sb.from('schedule_events').select('id,title,series_offset').eq('series_id', editing.series_id).eq('series_role', 'follow').then(function (r) {
+          var fs = (r.data || []).filter(function (f) { return f.series_offset; });
+          if (!fs.length) return;
+          if (!confirm('この予定の「◯日後」に入れた予定が ' + fs.length + '件あります（' + fs.slice(0, 3).map(function (f) { return f.title; }).join('・') + '）。\n新しい日に合わせて、一緒に動かしますか？')) return;
+          return Promise.all(fs.map(function (f) {
+            var nd = addDaysYmd(row.starts_on, f.series_offset);
+            return sb.from('schedule_events').update({ starts_on: nd, ends_on: nd }).eq('id', f.id);
+          }));
+        });
+      }
       function go() { return preFn().then(function () {
         return id ? sb.from('schedule_events').update(row).eq('id', id)
-                  : sb.from('schedule_events').insert(row);
+                  : sb.from('schedule_events').insert(buildRows());
       }).then(function (r) {
         if (r.error) throw r.error;
+        return shiftFollows();
+      }).then(function () {
         if (pv === 'new') fillProjectSelect();
         closeForm();
-        EM.toast('保存しました');
+        EM.toast(extraCount ? '保存しました（ぜんぶで' + (extraCount + 1) + '件の予定を入れました）' : '保存しました');
         quietSync();
         return load();
       }).catch(function (err) { EM.notice(msg, EM.errorText(err), 'error'); })
@@ -570,7 +673,19 @@
 
     function remove() {
       var id = EM.$('#evId').value;
-      if (!id || !confirm('この予定を削除しますか？')) return;
+      if (!id) return;
+      // まとめて作った予定（繰り返し・◯日後）は、この1件だけか、この日以降もまとめてかを選ぶ
+      if (editing && editing.series_id) {
+        var what = editing.series_role === 'repeat' ? 'この日以降の繰り返し' : 'この予定と一緒に入れた「◯日後」の予定';
+        if (confirm('この予定は、まとめて入れた予定の1つです。\n\n［OK］' + what + 'も、まとめて削除する\n［キャンセル］まとめては消さない（次に、この1件だけ消すかを聞きます）')) {
+          var q = sb.from('schedule_events').delete().eq('series_id', editing.series_id).eq('owner_user_id', me.id);
+          if (editing.series_role === 'repeat') q = q.gte('starts_on', editing.starts_on);
+          q.then(function (r) { if (r.error) throw r.error; closeForm(); EM.toast('まとめて削除しました'); quietSync(); return load(); })
+            .catch(function (err) { EM.notice(msg, EM.errorText(err), 'error'); });
+          return;
+        }
+      }
+      if (!confirm('この予定（1件）を削除しますか？')) return;
       sb.from('schedule_events').delete().eq('id', id)
         .then(function (r) { if (r.error) throw r.error; closeForm(); quietSync(); return load(); })
         .catch(function (err) { EM.notice(msg, EM.errorText(err), 'error'); });
