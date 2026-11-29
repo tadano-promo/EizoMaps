@@ -170,7 +170,8 @@
           el('label', { class: 'field' }, [el('span', { class: 'label', text: 'はじまり' }), pStart]),
           el('label', { class: 'field' }, [el('span', { class: 'label', text: 'おわり' }), pEnd])
         ]),
-        el('label', { class: 'checkbox' }, [pOn, el('span', { text: '終了日なし（毎月つづく案件など）' })]),
+        el('label', { class: 'checkbox' }, [pOn, el('span', { text: '終了日なし（継続の案件は、こちらを選んでください）' })]),
+        el('p', { class: 'small muted', text: '案件の期間は、Google カレンダーには送りません。Google に送るのは、案件の中に入れた数日単位の予定だけです。' }),
         el('div', { class: 'form-actions' }, el('button', { type: 'button', class: 'btn btn--sm btn--primary', text: '期間を保存', onclick: function () {
           if (!pOn.checked && pStart.value && pEnd.value && pEnd.value < pStart.value) { EM.notice(msg, 'おわりは、はじまり以降の日にしてください。', 'error'); return; }
           var row = { starts_on: pStart.value || null, ends_on: pOn.checked ? null : (pEnd.value || null), ongoing: pOn.checked };
