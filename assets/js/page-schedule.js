@@ -167,7 +167,7 @@
       cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1); showPast = false; load();
     });
     EM.$('#thisMonth').addEventListener('click', function () {
-      cursor = new Date(); cursor.setDate(1); showPast = false; load();
+      cursor = new Date(); cursor.setDate(1); showPast = true; load();   // 今月ボタン：1日〜末日を全部出す（2026-11-29 翠くん）
     });
 
     /* ---------------- 描画 ---------------- */
