@@ -157,6 +157,19 @@ function toGoogleEvent(e: Record<string, unknown>) {
     body.source = { title: 'Eizo Maps', url: 'https://eizo-maps.com/schedule/' };
   }
   if (e.location) body.location = String(e.location).slice(0, 200);
+  // Google カレンダーの通知（2026-11-29 翠くん）。選んでいないとき（null）は送らない＝Google 側の通知をそのままにする
+  // （新しく作る予定は Google の初期設定。取り込んだ予定や Google で手で変えた通知は、勝手に消さない）
+  const rem = e.g_reminder ? String(e.g_reminder) : null;
+  if (rem) {
+    const sm = e.start_time ? Number(String(e.start_time).slice(0, 2)) * 60 + Number(String(e.start_time).slice(3, 5)) : 0;
+    let minutes: number | null = null;
+    if (rem === '10' || rem === '30' || rem === '60') minutes = Number(rem);
+    else if (rem === 'morning') minutes = e.start_time ? Math.max(0, sm - 480) : 0;   // 当日 8:00（終日の予定は当日 0:00）
+    else if (rem === 'eve') minutes = sm + 180;                                          // 前日 21:00
+    body.reminders = rem === 'none' || minutes === null
+      ? { useDefault: false, overrides: [] }
+      : { useDefault: false, overrides: [{ method: 'popup', minutes: Math.min(40320, minutes) }] };
+  }
 
   if (e.start_time) {
     const st = String(e.start_time).slice(0, 8);
@@ -415,7 +428,7 @@ async function syncUser(db: any, link: any, userId: string): Promise<SyncResult>
       result.errors.push('書き出し先のGoogleアカウントの許可が切れています。アカウントをつなぎ直してください');
     } else {
       const { data: evs } = await db.from('schedule_events')
-        .select('id,kind,kind_label,title,note,location,starts_on,ends_on,start_time,end_time,google_event_id,google_calendar_id,google_account_id,google_import_state')
+        .select('id,kind,kind_label,title,note,location,starts_on,ends_on,start_time,end_time,google_event_id,google_calendar_id,google_account_id,google_import_state,g_reminder')
         .eq('owner_user_id', userId)
         .is('google_synced_at', null)
         .or('google_import_state.is.null,google_import_state.eq.imported')

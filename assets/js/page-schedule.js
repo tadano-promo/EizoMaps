@@ -9,7 +9,7 @@
     if (!sb) return;
 
     var ROW = 34;                 // 1日ぶんの高さ(px)。CSS の grid-auto-rows と合わせる
-    var EV_COLS = 'id,owner_user_id,project_id,sched_project_id,kind,kind_label,series_id,series_role,series_offset,title,note,location,starts_on,ends_on,start_time,end_time,busy,visibility,color,notify_day';
+    var EV_COLS = 'id,owner_user_id,project_id,sched_project_id,kind,kind_label,series_id,series_role,series_offset,title,note,location,starts_on,ends_on,start_time,end_time,busy,visibility,color,g_reminder';
 
     var KINDS = EM.KINDS;   // 種別の元は app.js（2026-11-29 に1か所へまとめた）
     function kindLabel(k) { for (var i = 0; i < KINDS.length; i++) if (KINDS[i][0] === k) return KINDS[i][1]; return k; }
@@ -149,6 +149,7 @@
     function startImport(e, asProject) {
       openNew();
       importRef = { g_id: e.id, cal: e.cal, acct: e.acct || null };
+      EM.$('#evReminder').value = '';   // 取り込むときは、Google のもとの予定の通知をそのまま使う
       EM.$('#eventFormTitle').textContent = 'Google の予定を取り込む';
       EM.$('#evKind').value = 'meeting';
       EM.$('#evTitle').value = e.title || '';
@@ -540,6 +541,10 @@
       syncRepeatRow();
     }
 
+    // Google の通知は、Google に書き出している人にだけ出す（書き出さない人には意味がないので隠す）
+    function syncReminderRow() {
+      EM.$('#evReminderRow').hidden = !(gcal && gcal.connected && gcal.sync_push);
+    }
     function openNew() {
       freshSync();
       EM.$('#eventFormTitle').textContent = '予定を追加';
@@ -562,7 +567,8 @@
       EM.$('#evNote').value = '';
       EM.$('#evBusy').checked = true;
       EM.$('#evVisibility').checked = false;
-      EM.$('#evNotify').checked = true;   // 大事な予定は当日に知らせたい（外したいときは外せる）
+      EM.$('#evReminder').value = 'morning';   // 大事な予定は当日に知らせたい（外したいときは選び直せる）
+      syncReminderRow();
       EM.$('#evDeleteBtn').hidden = true;
       EM.$('#evDayLink').hidden = true;
       importRef = null;
@@ -588,7 +594,9 @@
       EM.$('#evNote').value = e.note || '';
       EM.$('#evBusy').checked = !!e.busy;
       EM.$('#evVisibility').checked = e.visibility === 'project';
-      EM.$('#evNotify').checked = !!e.notify_day;
+      // 取り込んだ予定は、選んでいなければ Google 側の通知のまま
+      EM.$('#evReminder').value = e.g_reminder || '';
+      syncReminderRow();
       importRef = null;
       EM.$('#evDeleteBtn').hidden = false;
       EM.$('#evDayLink').href = '/schedule/day.html?d=' + e.starts_on;
@@ -649,7 +657,7 @@
         end_time: et || null,
         busy: EM.$('#evBusy').checked,
         visibility: (pid && EM.$('#evVisibility').checked) ? 'project' : 'private',
-        notify_day: EM.$('#evNotify').checked
+        g_reminder: EM.$('#evReminder').value || null
       };
 
       var id = EM.$('#evId').value;
