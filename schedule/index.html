@@ -152,9 +152,18 @@
           <input type="checkbox" id="evBusy" checked>
           <span>この予定を「埋まっている日」として扱う（仮押さえや下見は外せます）</span>
         </label>
-        <label class="checkbox">
-          <input type="checkbox" id="evNotify" checked>
-          <span>当日の朝（8:00）に、メールで知らせる</span>
+        <label class="field" id="evReminderRow" hidden>
+          <span class="label">Google カレンダーの通知</span>
+          <select id="evReminder">
+            <option value="morning">当日の朝 8:00（終日の予定は当日 0:00）</option>
+            <option value="eve">前日の夜 21:00</option>
+            <option value="60">1時間前</option>
+            <option value="30">30分前</option>
+            <option value="10">10分前</option>
+            <option value="">Google の初期設定のまま</option>
+            <option value="none">通知しない</option>
+          </select>
+          <span class="small muted">Google カレンダーに書き出した予定に、Google の通知（スマホやパソコンに出るお知らせ）を付けます。</span>
         </label>
         <label class="checkbox" id="evVisibilityRow" hidden>
           <input type="checkbox" id="evVisibility">
