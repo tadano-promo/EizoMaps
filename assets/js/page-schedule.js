@@ -9,7 +9,7 @@
     if (!sb) return;
 
     var ROW = 34;                 // 1日ぶんの高さ(px)。CSS の grid-auto-rows と合わせる
-    var EV_COLS = 'id,owner_user_id,project_id,sched_project_id,kind,kind_label,series_id,series_role,series_offset,title,note,location,starts_on,ends_on,start_time,end_time,busy,visibility,color';
+    var EV_COLS = 'id,owner_user_id,project_id,sched_project_id,kind,kind_label,series_id,series_role,series_offset,title,note,location,starts_on,ends_on,start_time,end_time,busy,visibility,color,notify_day';
 
     var KINDS = EM.KINDS;   // 種別の元は app.js（2026-11-29 に1か所へまとめた）
     function kindLabel(k) { for (var i = 0; i < KINDS.length; i++) if (KINDS[i][0] === k) return KINDS[i][1]; return k; }
@@ -131,13 +131,33 @@
       (gev[key] || []).forEach(function (e) {
         ul.appendChild(el('li', {}, [
           el('span', { class: 'gday__time mono', text: gTime(e, key) }),
-          el('span', { class: 'gday__title', text: e.title })
+          el('span', { class: 'gday__title', text: e.title }),
+          e.id ? el('button', { type: 'button', class: 'btn btn--sm gday__import', text: 'Eizo Maps に取り込む', onclick: function () { startImport(e); } }) : null
         ]));
       });
       box.appendChild(ul);
-      box.appendChild(el('p', { class: 'small muted', text: '件名はあなたの画面にだけ表示しています（Eizo Maps には保存していません）。ほかの人には「予定あり」とだけ見えます。' }));
+      box.appendChild(el('p', { class: 'small muted', text: '件名はあなたの画面にだけ表示しています（Eizo Maps には保存していません）。ほかの人には「予定あり」とだけ見えます。「取り込む」を押すと、この予定が Eizo Maps の予定になります（Google のもとの予定とつながり、Google に2つ目は作りません）。' }));
       box.hidden = false;
       box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    // Google の予定を、Eizo Maps の予定として取り込む（案件と種別を選んで保存すると、Google のもとの予定とつながる）
+    function startImport(e) {
+      openNew();
+      importRef = { g_id: e.id, cal: e.cal, acct: e.acct || null };
+      EM.$('#eventFormTitle').textContent = 'Google の予定を取り込む';
+      EM.$('#evKind').value = 'meeting';
+      EM.$('#evTitle').value = e.title || '';
+      EM.$('#evStart').value = e.start_day;
+      EM.$('#evEnd').value = e.end_day;
+      EM.$('#evStartTime').value = e.start_time || '';
+      EM.$('#evEndTime').value = e.end_time || '';
+      EM.$('#evLocation').value = e.location || '';
+      EM.$('#evNote').value = e.note || '';
+      EM.$('#evSeriesBox').hidden = true;   // 取り込みでは、繰り返しは使わない
+      syncDateTime(); syncVisibilityRow(); syncKindRow();
+      EM.notice(msg, 'Google の予定「' + (e.title || '') + '」を取り込みます。案件と種別を選んで保存してください。Google のもとの予定とつながるので、Google に2つ目は作りません。Google の予定の件名・メモは、取り込んだあとも Google 側はそのままです。', 'ok');
+      showForm();
     }
 
     EM.$('#prevMonth').addEventListener('click', function () {
@@ -456,6 +476,7 @@
        例：2週間に1回の定例の打合せ／広告を始めた3日後・5日後の初動チェック。
        どちらも、1回ずつの予定としてまとめて作る（1つずつ動かせる。Google にも1つずつ出る） */
     var editing = null;   // いま編集している予定（新しく作るときは null）
+    var importRef = null; // Google の予定を取り込むとき：{ g_id, cal, acct }（ふつうは null）
     function addDaysYmd(s, n) { var p = s.split('-'); return ymd(new Date(+p[0], +p[1] - 1, +p[2] + n)); }
     function addMonthsYmd(s, n) {
       var p = s.split('-'), y = +p[0], m = +p[1] - 1 + n, d = +p[2];
@@ -523,8 +544,10 @@
       EM.$('#evNote').value = '';
       EM.$('#evBusy').checked = true;
       EM.$('#evVisibility').checked = false;
+      EM.$('#evNotify').checked = true;   // 大事な予定は当日に知らせたい（外したいときは外せる）
       EM.$('#evDeleteBtn').hidden = true;
       EM.$('#evDayLink').hidden = true;
+      importRef = null;
       editing = null; resetSeries(true); syncDateTime();
       syncVisibilityRow(); syncKindRow();
       showForm();
@@ -546,6 +569,8 @@
       EM.$('#evNote').value = e.note || '';
       EM.$('#evBusy').checked = !!e.busy;
       EM.$('#evVisibility').checked = e.visibility === 'project';
+      EM.$('#evNotify').checked = !!e.notify_day;
+      importRef = null;
       EM.$('#evDeleteBtn').hidden = false;
       EM.$('#evDayLink').href = '/schedule/day.html?d=' + e.starts_on;
       EM.$('#evDayLink').hidden = false;
@@ -567,7 +592,7 @@
       f.hidden = false;
       f.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
-    function closeForm() { EM.$('#eventForm').hidden = true; EM.notice(msg, ''); }
+    function closeForm() { EM.$('#eventForm').hidden = true; importRef = null; EM.notice(msg, ''); }
 
     function save() {
       var kindV = EM.$('#evKind').value;
@@ -604,7 +629,8 @@
         start_time: st || null,
         end_time: et || null,
         busy: EM.$('#evBusy').checked,
-        visibility: (pid && EM.$('#evVisibility').checked) ? 'project' : 'private'
+        visibility: (pid && EM.$('#evVisibility').checked) ? 'project' : 'private',
+        notify_day: EM.$('#evNotify').checked
       };
 
       var id = EM.$('#evId').value;
@@ -662,16 +688,31 @@
           }));
         });
       }
+      var wasImport = !!importRef && !id;
+      // Google の予定を取り込むとき：先に「取り込み中」で保存し、サーバーで Google の予定とつなぐ。つなげなければ保存を取り消す
+      function importInsert() {
+        var ref = importRef;
+        row.google_import_state = 'pending';
+        return sb.from('schedule_events').insert(row).select('id').single().then(function (r) {
+          if (r.error) throw r.error;
+          return gcalCall({ action: 'link_event', event_id: r.data.id, g_id: ref.g_id, cal: ref.cal, acct: ref.acct }).then(function () {
+            return {};
+          }, function (err) {
+            return sb.from('schedule_events').delete().eq('id', r.data.id).then(function () { throw err; });
+          });
+        });
+      }
       function go() { return preFn().then(function () {
-        return id ? sb.from('schedule_events').update(row).eq('id', id)
-                  : sb.from('schedule_events').insert(buildRows());
+        if (id) return sb.from('schedule_events').update(row).eq('id', id);
+        if (importRef) return importInsert();
+        return sb.from('schedule_events').insert(buildRows());
       }).then(function (r) {
         if (r.error) throw r.error;
         return shiftFollows();
       }).then(function () {
         if (pv === 'new') fillProjectSelect();
         closeForm();
-        EM.toast(extraCount ? '保存しました（ぜんぶで' + (extraCount + 1) + '件の予定を入れました）' : '保存しました');
+        EM.toast(wasImport ? '取り込みました（Google のもとの予定とつながっています）' : (extraCount ? '保存しました（ぜんぶで' + (extraCount + 1) + '件の予定を入れました）' : '保存しました'));
         quietSync();
         return load();
       }).catch(function (err) { EM.notice(msg, EM.errorText(err), 'error'); })

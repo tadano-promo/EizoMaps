@@ -138,19 +138,24 @@ async function listCalendars(ghead: Record<string, string>): Promise<Cal[]> {
 }
 
 const KIND_LABEL: Record<string, string> = {
-  shoot: '撮影', edit: '編集', meeting: '打合せ', delivery: '納品',
-  hold: '仮押さえ', other: '予定', private: '予定',
+  plan: '企画', scout: 'ロケハン', shoot: '撮影', edit: '編集', review: '確認', delivery: '納品',
+  publish: '投稿・公開', report: 'レポート', meeting: '打合せ', hold: '仮押さえ', other: '予定', private: '予定',
 };
 
 // Eizo Maps の予定を Google の形に変換する
 function toGoogleEvent(e: Record<string, unknown>) {
   const kind = String(e.kind ?? 'other');
-  const summary = `[${KIND_LABEL[kind] ?? '予定'}] ${String(e.title ?? '')}`.slice(0, 200);
-  const body: Record<string, unknown> = {
-    summary,
-    description: [e.note, 'Eizo Maps から同期'].filter(Boolean).join('\n\n').slice(0, 4000),
-    source: { title: 'Eizo Maps', url: 'https://eizo-maps.com/schedule/' },
-  };
+  // Google の予定を取り込んだものは、Google 側の件名・メモ・出どころをそのままにして、日時と場所だけ合わせる
+  const imported = e.google_import_state === 'imported';
+  const label = kind === 'other' && e.kind_label ? String(e.kind_label) : (KIND_LABEL[kind] ?? '予定');
+  const t = String(e.title ?? '');
+  // 件名が種別と同じ（件名を空にして保存したとき）は、「[撮影] 撮影」ではなく「[撮影]」だけにする
+  const summary = imported ? t.slice(0, 200) : (t === label ? `[${label}]` : `[${label}] ${t}`).slice(0, 200);
+  const body: Record<string, unknown> = { summary };
+  if (!imported) {
+    body.description = [e.note, 'Eizo Maps から同期'].filter(Boolean).join('\n\n').slice(0, 4000);
+    body.source = { title: 'Eizo Maps', url: 'https://eizo-maps.com/schedule/' };
+  }
   if (e.location) body.location = String(e.location).slice(0, 200);
 
   if (e.start_time) {
@@ -410,9 +415,10 @@ async function syncUser(db: any, link: any, userId: string): Promise<SyncResult>
       result.errors.push('書き出し先のGoogleアカウントの許可が切れています。アカウントをつなぎ直してください');
     } else {
       const { data: evs } = await db.from('schedule_events')
-        .select('id,kind,title,note,location,starts_on,ends_on,start_time,end_time,google_event_id,google_calendar_id,google_account_id')
+        .select('id,kind,kind_label,title,note,location,starts_on,ends_on,start_time,end_time,google_event_id,google_calendar_id,google_account_id,google_import_state')
         .eq('owner_user_id', userId)
         .is('google_synced_at', null)
+        .or('google_import_state.is.null,google_import_state.eq.imported')
         .gte('ends_on', since)
         .order('starts_on')
         .limit(200);
@@ -786,8 +792,13 @@ Deno.serve(async (req) => {
         const d = new Date(ms + 9 * 3600000);
         return { day: d.toISOString().slice(0, 10), hm: d.toISOString().slice(11, 16) };
       };
-      const out: { start_day: string; end_day: string; start_time: string | null; end_time: string | null; title: string }[] = [];
+      const out: { id: string; cal: string; acct: string | null; start_day: string; end_day: string; start_time: string | null; end_time: string | null; title: string; location: string; note: string }[] = [];
       const seen = new Set<string>();
+      // もう Eizo Maps に取り込んだ予定は、Google の予定の列には出さない（二重に見えないように）
+      const { data: linkedRows } = await db.from('schedule_events').select('google_event_id')
+        .eq('owner_user_id', user.id).not('google_event_id', 'is', null)
+        .gte('ends_on', from).lte('starts_on', to).limit(1000);
+      const linked = new Set<string>((linkedRows ?? []).map((r: { google_event_id: string }) => r.google_event_id));
       for (const pl of plan) {
         if (!pl.cals.length) continue;
         let gh: Record<string, string>;
@@ -796,7 +807,7 @@ Deno.serve(async (req) => {
           const q = new URLSearchParams({
             timeMin: new Date(tMin).toISOString(), timeMax: new Date(tMax).toISOString(),
             singleEvents: 'true', orderBy: 'startTime', maxResults: '500',
-            fields: 'items(id,status,transparency,summary,start,end,source/url)',
+            fields: 'items(id,status,transparency,summary,description,location,hangoutLink,start,end,source/url)',
           });
           const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal)}/events?${q}`, { headers: gh });
           if (!res.ok) continue;   // 空き時間だけ共有されているカレンダーなどは、件名を出さない（今までどおり「予定あり」）
@@ -804,18 +815,23 @@ Deno.serve(async (req) => {
           for (const ev of j.items ?? []) {
             if (ev.status === 'cancelled' || ev.transparency === 'transparent') continue;
             if (String(ev.source?.url ?? '').includes('eizo-maps.com')) continue;   // Eizo Maps から書き出した予定は二重に出さない
-            if (seen.has(ev.id)) continue;
+            if (seen.has(ev.id) || linked.has(ev.id)) continue;
             seen.add(ev.id);
             const title = String(ev.summary ?? '（件名なし）').slice(0, 100);
+            const more = {
+              id: String(ev.id), cal, acct: pl.id,
+              location: String(ev.location ?? ev.hangoutLink ?? '').slice(0, 500),
+              note: String(ev.description ?? '').replace(/<[^>]+>/g, ' ').replace(/[ \t]+/g, ' ').trim().slice(0, 1000),
+            };
             if (ev.start?.date) {
               const endEx = ev.end?.date ?? ev.start.date;
               const last = new Date(Date.parse(endEx + 'T00:00:00Z') - DAY).toISOString().slice(0, 10);
-              out.push({ start_day: ev.start.date, end_day: last < ev.start.date ? ev.start.date : last, start_time: null, end_time: null, title });
+              out.push({ ...more, start_day: ev.start.date, end_day: last < ev.start.date ? ev.start.date : last, start_time: null, end_time: null, title });
             } else if (ev.start?.dateTime) {
               const s0 = jst(Date.parse(ev.start.dateTime));
               const e0 = jst(Date.parse(ev.end?.dateTime ?? ev.start.dateTime) - 1);
               const e1 = jst(Date.parse(ev.end?.dateTime ?? ev.start.dateTime));
-              out.push({ start_day: s0.day, end_day: e0.day < s0.day ? s0.day : e0.day, start_time: s0.hm, end_time: e1.hm, title });
+              out.push({ ...more, start_day: s0.day, end_day: e0.day < s0.day ? s0.day : e0.day, start_time: s0.hm, end_time: e1.hm, title });
             }
             if (out.length >= 800) break;
           }
@@ -823,6 +839,50 @@ Deno.serve(async (req) => {
       }
       out.sort((a, b) => (a.start_day + (a.start_time ?? '')).localeCompare(b.start_day + (b.start_time ?? '')));
       return json({ ok: true, events: out }, 200, origin);
+    }
+
+    /* ---- Google の予定を、Eizo Maps の予定と「同じもの」としてつなぐ（取り込み） ---- */
+    if (action === 'link_event') {
+      const eventId = String(payload.event_id ?? '');
+      const gId = String(payload.g_id ?? '');
+      const cal = String(payload.cal ?? '');
+      const acct: string | null = payload.acct ? String(payload.acct) : null;
+      if (!eventId || !gId || !cal || gId.length > 200 || cal.length > 300) return json({ error: '取り込みの情報が足りません' }, 400, origin);
+      const { data: row } = await db.from('schedule_events')
+        .select('id,starts_on,ends_on,start_time,end_time,google_event_id,google_import_state')
+        .eq('id', eventId).eq('owner_user_id', user.id).maybeSingle();
+      if (!row || row.google_event_id || row.google_import_state !== 'pending') return json({ error: 'この予定は取り込めません（すでにつながっているか、見つかりません）' }, 400, origin);
+      const { data: dup } = await db.from('schedule_events').select('id').eq('owner_user_id', user.id).eq('google_event_id', gId).limit(1);
+      if (dup && dup.length) return json({ error: 'この Google の予定は、もう取り込んであります' }, 400, origin);
+      const extras = await extraAccts(db, user.id);
+      if (acct && !extras.some((a) => a.id === acct)) return json({ error: 'その Google アカウントは、つないでいません' }, 400, origin);
+      const heads = new Heads([mainAcct(link), ...extras]);
+      let gh: Record<string, string>;
+      try { gh = await heads.get(acct); } catch (e) { return json({ error: String((e as Error).message) }, 400, origin); }
+      const gres = await fetch(
+        `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal)}/events/${encodeURIComponent(gId)}?fields=id,status,start,end`,
+        { headers: gh });
+      if (!gres.ok) return json({ error: `Google の予定を確認できませんでした（${gres.status}）。もう一度お試しください` }, 400, origin);
+      const g = await gres.json();
+      if (g.status === 'cancelled') return json({ error: 'この Google の予定は、すでに消されています' }, 400, origin);
+      // 日付・時刻が Google と同じなら「同期済み」、変えて取り込んだときは「未同期」にして、次の同期で Google 側を合わせる
+      const toJst = (iso: string) => { const d = new Date(Date.parse(iso) + 9 * 3600000).toISOString(); return { day: d.slice(0, 10), hm: d.slice(11, 16) }; };
+      let same = false;
+      if (g.start?.date) {
+        const endEx = g.end?.date ?? g.start.date;
+        const last = new Date(Date.parse(endEx + 'T00:00:00Z') - DAY).toISOString().slice(0, 10);
+        same = !row.start_time && row.starts_on === g.start.date && row.ends_on === (last < g.start.date ? g.start.date : last);
+      } else if (g.start?.dateTime) {
+        const s0 = toJst(g.start.dateTime), e1 = toJst(g.end?.dateTime ?? g.start.dateTime);
+        same = !!row.start_time && row.starts_on === s0.day && String(row.start_time).slice(0, 5) === s0.hm
+          && row.ends_on === e1.day && String(row.end_time ?? '').slice(0, 5) === e1.hm;
+      }
+      const { error: upErr } = await db.from('schedule_events').update({
+        google_event_id: gId, google_calendar_id: cal, google_account_id: acct,
+        google_synced_at: same ? new Date().toISOString() : null, google_import_state: 'imported',
+      }).eq('id', eventId).eq('owner_user_id', user.id);
+      if (upErr) throw new Error(upErr.message);
+      return json({ ok: true, same }, 200, origin);
     }
 
     if (action !== 'list_calendars' && action !== 'set_calendars') {
