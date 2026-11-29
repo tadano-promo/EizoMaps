@@ -11,11 +11,10 @@
     if (!sb) return;
 
     var HOUR = 56;                       // 1時間の高さ(px)
-    var EV_COLS = 'id,owner_user_id,project_id,sched_project_id,kind,title,location,starts_on,ends_on,start_time,end_time,busy,visibility';
-    var KIND = {
-      shoot: ['撮影', '#e8ff47'], edit: ['編集', '#7ad1ff'], meeting: ['打合せ', '#b79cff'],
-      delivery: ['納品', '#4ade80'], hold: ['仮押さえ', '#ff9d5c'], other: ['その他', '#9aa0b5'], private: ['非公開', '#5a6072']
-    };
+    var EV_COLS = 'id,owner_user_id,project_id,sched_project_id,kind,kind_label,title,location,starts_on,ends_on,start_time,end_time,busy,visibility';
+    // 種別の元は app.js の EM.KINDS（2026-11-29 に1か所へまとめた）
+    var KIND = {};
+    EM.KINDS.forEach(function (k) { KIND[k[0]] = [k[1], k[2]]; });
     var WD = ['日', '月', '火', '水', '木', '金', '土'];
 
     var me = null, day = null, events = [], items = [], projects = {};
@@ -122,7 +121,7 @@
         var sp = spanOf(e);
         var when = sp.allDay ? '終日' : fmtMin(sp.s) + '〜' + fmtMin(sp.t);
         out.push('');
-        out.push('■ ' + (KIND[e.kind] ? KIND[e.kind][0] : '') + '：' + e.title + (e.location ? '（' + e.location + '）' : '') + ' ' + when);
+        out.push('■ ' + EM.kindName(e) + '：' + e.title + (e.location ? '（' + e.location + '）' : '') + ' ' + when);
         var its = items.filter(function (i) { return i.event_id === e.id; }).sort(function (a, b) { return a.start_min - b.start_min || String(a.lane).localeCompare(String(b.lane)); });
         its.forEach(function (i) {
           out.push('  ' + (i.lane ? '【' + i.lane + '】' : '') + fmtMin(i.start_min) + '〜' + fmtMin(i.end_min) + ' ' + i.title + (i.note ? '（' + i.note + '）' : ''));
@@ -193,7 +192,7 @@
           type: 'button', class: 'day-allday__item', style: { '--bar': (KIND[e.kind] || KIND.other)[1] },
           onclick: function () { if (e.owner_user_id === me.id) openNewItem(e, null, e._s + 9 * 60); }
         }, [
-          el('span', { class: 'day-kind', text: (KIND[e.kind] || KIND.other)[0] }),
+          el('span', { class: 'day-kind', text: EM.kindName(e) }),
           el('span', { text: e.title + '（終日）' })
         ]));
       });
@@ -263,7 +262,7 @@
         group.appendChild(el('header', { class: 'day-group__head' }, [
           pj ? el('p', { class: 'day-group__project', text: pj }) : null,
           el('p', { class: 'day-group__title' }, [
-            el('span', { class: 'day-kind', text: (KIND[e.kind] || KIND.other)[0] }),
+            el('span', { class: 'day-kind', text: EM.kindName(e) }),
             el('span', { text: e.title })
           ]),
           el('p', { class: 'day-group__time mono', text: fmtMin(e._s) + '〜' + fmtMin(e._t) + (mine ? '' : '（案件の相手の予定）') })

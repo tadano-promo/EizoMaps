@@ -1048,16 +1048,31 @@
   ];
 
   /* ---------- 予定の種別と色（どの画面でも同じ色を使う） ----------
-     色は「意味ごと」に決めて使い回す：撮影＝黄、編集＝青、打合せ＝紫、納品＝緑、仮押さえ＝橙 */
+     並びは、仕事の流れの順（企画 → ロケハン → 撮影 → 編集 → 確認 → 納品 → 投稿・公開 → レポート）。そのあとに、流れに入らないもの。
+     2026-11-29 翠くんが実際の案件で使ったら「その他」ばかりになったので、企画・ロケハン・確認・投稿／公開・レポートを足した。
+     ここが元。page-schedule.js・工程表・ホームは、これを読む（共有ページ page-schedule-share.js と Google 連携の関数は、自分の表を持つ） */
   EM.KINDS = [
-    ['shoot',    '撮影',    '#e8ff47'],
-    ['edit',     '編集',    '#7ad1ff'],
-    ['meeting',  '打合せ',  '#b79cff'],
-    ['delivery', '納品',    '#4ade80'],
-    ['hold',     '仮押さえ', '#ff9d5c'],
-    ['other',    'その他',  '#9aa0b5'],
-    ['private',  '非公開',  '#5a6072']
+    ['plan',     '企画',        '#ff8fb1'],
+    ['scout',    'ロケハン',    '#d4b483'],
+    ['shoot',    '撮影',        '#e8ff47'],
+    ['edit',     '編集',        '#7ad1ff'],
+    ['review',   '確認',        '#5eead4'],
+    ['delivery', '納品',        '#4ade80'],
+    ['publish',  '投稿・公開',  '#f0abfc'],
+    ['report',   'レポート',    '#94a3ff'],
+    ['meeting',  '打合せ',      '#b79cff'],
+    ['hold',     '仮押さえ',    '#ff9d5c'],
+    ['other',    'その他',      '#9aa0b5'],
+    ['private',  '非公開',      '#5a6072']
   ];
+  // 件名を空けたときに入れる言葉と、件名の例（何を入れたらいいか分からない、をなくす）
+  EM.KIND_HINT = {
+    plan: '例：12月分の投稿の企画', scout: '例：◯◯スタジオの下見', shoot: '例：撮影1日目', edit: '例：初稿の編集',
+    review: '例：初稿の確認', delivery: '例：完成データの納品', publish: '例：リール1本目の投稿', report: '例：11月分のレポート',
+    meeting: '例：企画の打合せ', hold: '例：撮影の候補日', other: '例：機材の返却', private: '例：私用'
+  };
+  // その予定の種別の名前（「その他」で名前を付けていれば、その名前）
+  EM.kindName = function (e) { return (e && e.kind === 'other' && e.kind_label) ? e.kind_label : EM.kindLabel(e && e.kind); };
   EM.kindLabel = function (k) { for (var i = 0; i < EM.KINDS.length; i++) if (EM.KINDS[i][0] === k) return EM.KINDS[i][1]; return '予定'; };
   EM.kindColor = function (k) { for (var i = 0; i < EM.KINDS.length; i++) if (EM.KINDS[i][0] === k) return EM.KINDS[i][2]; return '#9aa0b5'; };
 

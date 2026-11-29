@@ -2576,3 +2576,13 @@ h1 .help-q { width: 26px; height: 26px; font-size: 15px; }
 .msg-like__btn.is-on { border-color: var(--accent); color: var(--accent); }
 .msg-like__btn:disabled { opacity: .6; cursor: default; }
 .msg-like--got { margin: 6px 0 0; color: var(--accent); }
+
+/* 工程表：中枠（ステップ）の行（2026-11-29） */
+.gantt__name--step { padding-left: 22px; gap: 6px; font-size: .86rem; font-weight: 700; color: #e6e6f0; }
+.gantt__sname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gantt__row--step + .gantt__row--item .gantt__name--item, .gantt__row--step ~ .gantt__row--item .gantt__name--item { padding-left: 44px; }
+.gantt__row--group ~ .gantt__row--item .gantt__name--item { padding-left: 34px; }
+.gantt__row--step ~ .gantt__row--item .gantt__name--item { padding-left: 44px; }
+.gantt__stepspan { position: absolute; top: 50%; height: 6px; margin-top: -3px; border-radius: 3px; background: var(--bar, #9aa0b5); opacity: .45; }
+.gantt__stepspan.is-cut-l { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.gantt__stepspan.is-cut-r { border-top-right-radius: 0; border-bottom-right-radius: 0; }

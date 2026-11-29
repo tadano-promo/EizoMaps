@@ -40,7 +40,7 @@
     }).catch(function (e) { EM.notice(msg, EM.errorText(e), 'error'); });
 
     function load() {
-      return sb.from('schedule_projects').select('id,name,created_at').order('created_at', { ascending: false }).limit(300)
+      return sb.from('schedule_projects').select('id,name,created_at,starts_on,ends_on,ongoing').order('created_at', { ascending: false }).limit(300)
         .then(function (r) {
           if (r.error) throw r.error;
           sprojects = r.data || [];
@@ -153,6 +153,38 @@
       var nameEl = el('h2', { text: p.name });
       card.appendChild(nameEl);
       card.appendChild(el('p', { class: 'small muted', text: rangeText(p.id) }));
+
+      // 案件の期間（大枠）。継続の案件は「終了日なし」にできる（2026-11-29 翠くん）
+      var periodText = function () {
+        if (p.ongoing) return '期間：' + (p.starts_on ? jpDate(p.starts_on) : '') + '〜（終了日なし・継続）';
+        if (p.starts_on) return '期間：' + jpDate(p.starts_on) + (p.ends_on && p.ends_on !== p.starts_on ? '〜' + jpDate(p.ends_on) : '');
+        return '期間：まだ入っていません';
+      };
+      var pLine = el('span', { class: 'small', text: periodText() });
+      var pStart = el('input', { type: 'date', value: p.starts_on || '' });
+      var pEnd = el('input', { type: 'date', value: p.ends_on || '' });
+      var pOn = el('input', { type: 'checkbox' }); pOn.checked = !!p.ongoing; pEnd.disabled = !!p.ongoing;
+      pOn.addEventListener('change', function () { pEnd.disabled = pOn.checked; if (pOn.checked) pEnd.value = ''; });
+      var pForm = el('div', { class: 'stack proj-period', hidden: true }, [
+        el('div', { class: 'row' }, [
+          el('label', { class: 'field' }, [el('span', { class: 'label', text: 'はじまり' }), pStart]),
+          el('label', { class: 'field' }, [el('span', { class: 'label', text: 'おわり' }), pEnd])
+        ]),
+        el('label', { class: 'checkbox' }, [pOn, el('span', { text: '終了日なし（継続の案件は、こちらを選んでください）' })]),
+        el('p', { class: 'small muted', text: '案件の期間は、Google カレンダーには送りません。Google に送るのは、案件の中に入れた数日単位の予定だけです。' }),
+        el('div', { class: 'form-actions' }, el('button', { type: 'button', class: 'btn btn--sm btn--primary', text: '期間を保存', onclick: function () {
+          if (!pOn.checked && pStart.value && pEnd.value && pEnd.value < pStart.value) { EM.notice(msg, 'おわりは、はじまり以降の日にしてください。', 'error'); return; }
+          var row = { starts_on: pStart.value || null, ends_on: pOn.checked ? null : (pEnd.value || null), ongoing: pOn.checked };
+          sb.from('schedule_projects').update(row).eq('id', p.id).then(function (r) {
+            if (r.error) { EM.notice(msg, EM.errorText(r.error), 'error'); return; }
+            p.starts_on = row.starts_on; p.ends_on = row.ends_on; p.ongoing = row.ongoing;
+            pLine.textContent = periodText(); pForm.hidden = true; EM.notice(msg, ''); EM.toast('期間を保存しました');
+          });
+        } }))
+      ]);
+      card.appendChild(el('p', { class: 'proj-period__line' }, [pLine, document.createTextNode('　'),
+        el('button', { type: 'button', class: 'btn btn--sm btn--ghost', text: '期間を変える', onclick: function () { pForm.hidden = !pForm.hidden; } })]));
+      card.appendChild(pForm);
 
       // 共有リンクの一覧
       if (shares.length) {

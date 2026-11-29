@@ -46,10 +46,10 @@
       var t = to();
       EM.$('#gRange').textContent = from.replace(/-/g, '/') + ' 〜 ' + EM.md(t);
       return Promise.all([
-        sb.from('schedule_events').select('id,kind,title,starts_on,ends_on,start_time,project_id,sched_project_id,busy')
+        sb.from('schedule_events').select('id,kind,kind_label,title,starts_on,ends_on,start_time,project_id,sched_project_id,busy')
           .eq('owner_user_id', me.id).lte('starts_on', t).gte('ends_on', from)
           .order('starts_on').limit(2000),
-        sb.from('schedule_projects').select('id,name').limit(500),
+        sb.from('schedule_projects').select('id,name,starts_on,ends_on,ongoing').limit(500),
         sb.from('projects').select('id,title,status,due_on').limit(300)
       ]).then(function (r) {
         if (r[0].error) throw r[0].error;
@@ -69,6 +69,15 @@
           else g = grp('none', '案件なし（個人の予定など）', null, 'none');
           g.evs.push(e);
         });
+        // 自分で作った案件：期間が入っていれば、予定がまだ無くても出す（大枠だけ先に作れるように。2026-11-29 翠くん）
+        Object.keys(sp).forEach(function (id) {
+          var p = sp[id];
+          if (!p.starts_on && !p.ongoing) return;
+          var ps = p.starts_on || from, pe = p.ongoing ? '9999-12-31' : (p.ends_on || p.starts_on);
+          if (pe < from || ps > t) return;
+          var g = grp('sp:' + id, p.name, '/schedule/projects.html', 'sp');
+          g.pStart = p.starts_on || null; g.pEnd = p.ongoing ? null : (p.ends_on || null); g.ongoing = !!p.ongoing;
+        });
         // 依頼の案件の納期（予定が無くても ◆ だけ出す）
         Object.keys(rq).forEach(function (id) {
           var p = rq[id];
@@ -80,8 +89,12 @@
           var g = map[k], s = null, e = null;
           g.evs.forEach(function (x) { if (!s || x.starts_on < s) s = x.starts_on; if (!e || x.ends_on > e) e = x.ends_on; });
           g.due.forEach(function (d) { if (!s || d < s) s = d; if (!e || d > e) e = d; });
+          // 案件に期間が入っていれば、そちらを大枠の帯にする。「終了日なし」は、見えている右はしまで伸ばす
+          if (g.pStart && (!s || g.pStart < s)) s = g.pStart;
+          if (g.ongoing) e = t; else if (g.pEnd && (!e || g.pEnd > e)) e = g.pEnd;
+          if (!s) s = from; if (!e) e = s;
           g.start = s; g.end = e;
-          g.done = e < EM.today();
+          g.done = !g.ongoing && e < EM.today();
           return g;
         }).sort(function (a, b) {
           if (a.kind === 'none') return 1;
@@ -156,7 +169,7 @@
           track.appendChild(el('span', {
             class: 'gantt__span' + (p.cutL ? ' is-cut-l' : '') + (p.cutR ? ' is-cut-r' : '') + (g.done ? ' is-done' : ''),
             style: { left: p.left + 'px', width: Math.max(p.width - 2, 4) + 'px' }
-          }, p.width >= 84 ? el('span', { class: 'gantt__lbl mono', text: EM.md(g.start) + '〜' + EM.md(g.end) }) : null));
+          }, p.width >= 84 ? el('span', { class: 'gantt__lbl mono', text: EM.md(g.start) + '〜' + (g.ongoing ? '（継続）' : EM.md(g.end)) }) : null));
         }
         g.evs.forEach(function (e) { if (e.kind === 'delivery') { var x = dia(e.ends_on, null, '納品：' + e.title); if (x) track.appendChild(x); } });
         g.due.forEach(function (d) { var x = dia(d, 'gantt__dia--due', '納期'); if (x) track.appendChild(x); });
@@ -170,7 +183,35 @@
         ]));
         if (isClosed) return;
 
-        g.evs.slice().sort(function (a, b) { return a.starts_on < b.starts_on ? -1 : a.starts_on > b.starts_on ? 1 : String(a.start_time || '').localeCompare(String(b.start_time || '')); })
+        // 中枠（ステップ）：種別ごとにまとめる。並びは仕事の流れの順（企画 → 撮影 → 編集 …）。
+        // 大枠＝案件／中枠＝ステップ／小枠＝1つ1つの予定（2026-11-29 翠くん）
+        var order = {}; EM.KINDS.forEach(function (k, i) { order[k[0]] = i; });
+        var stepKey = function (e) { return e.kind === 'other' && e.kind_label ? 'other:' + e.kind_label : e.kind; };
+        var steps = {}, stepList = [];
+        g.evs.forEach(function (e) {
+          var k = stepKey(e);
+          if (!steps[k]) { steps[k] = { key: k, kind: e.kind, name: EM.kindName(e), evs: [] }; stepList.push(steps[k]); }
+          steps[k].evs.push(e);
+        });
+        stepList.sort(function (a, b) { return (order[a.kind] - order[b.kind]) || a.name.localeCompare(b.name, 'ja'); });
+        var useSteps = g.kind !== 'none' && stepList.length > 0;
+        stepList.forEach(function (stp) {
+          if (useSteps) {
+            var ss = null, se = null;
+            stp.evs.forEach(function (x) { if (!ss || x.starts_on < ss) ss = x.starts_on; if (!se || x.ends_on > se) se = x.ends_on; });
+            var sp2 = pos(ss, se), strack = el('div', { class: 'gantt__track' });
+            strack.appendChild(el('span', { class: 'gantt__stepspan' + (sp2.cutL ? ' is-cut-l' : '') + (sp2.cutR ? ' is-cut-r' : ''),
+              style: { left: sp2.left + 'px', width: Math.max(sp2.width - 2, 4) + 'px', '--bar': EM.kindColor(stp.kind) } }));
+            box.appendChild(el('div', { class: 'gantt__row gantt__row--step' }, [
+              el('div', { class: 'gantt__name gantt__name--step' }, [
+                el('span', { class: 'gantt__kdot', style: { background: EM.kindColor(stp.kind) } }),
+                el('span', { class: 'gantt__sname', text: stp.name }),
+                el('span', { class: 'gantt__count mono', text: String(stp.evs.length) })
+              ]),
+              strack
+            ]));
+          }
+        stp.evs.slice().sort(function (a, b) { return a.starts_on < b.starts_on ? -1 : a.starts_on > b.starts_on ? 1 : String(a.start_time || '').localeCompare(String(b.start_time || '')); })
           .forEach(function (e) {
             var tr = el('div', { class: 'gantt__track' });
             var col = EM.kindColor(e.kind);
@@ -182,7 +223,7 @@
               tr.appendChild(el('a', {
                 class: 'gantt__bar' + (e.kind === 'hold' ? ' is-hold' : '') + (past ? ' is-past' : '') + (q.cutL ? ' is-cut-l' : '') + (q.cutR ? ' is-cut-r' : ''),
                 href: '/schedule/day.html?d=' + (e.starts_on < from ? from : e.starts_on),
-                title: EM.kindLabel(e.kind) + '：' + e.title + '（' + EM.mdw(e.starts_on) + (e.ends_on > e.starts_on ? '〜' + EM.mdw(e.ends_on) : '') + '）',
+                title: EM.kindName(e) + '：' + e.title + '（' + EM.mdw(e.starts_on) + (e.ends_on > e.starts_on ? '〜' + EM.mdw(e.ends_on) : '') + '）',
                 style: { left: q.left + 'px', width: Math.max(q.width - 2, 6) + 'px', '--bar': col }
               }, q.width >= 84 ? el('span', { class: 'gantt__lbl mono', text: e.ends_on > e.starts_on ? EM.md(e.starts_on) + '〜' + EM.md(e.ends_on) : EM.md(e.starts_on) }) : null));
             }
@@ -190,11 +231,18 @@
               el('a', { class: 'gantt__name gantt__name--item', href: '/schedule/day.html?d=' + e.starts_on }, [
                 el('span', { class: 'gantt__kdot', style: { background: col } }),
                 el('span', { class: 'gantt__iname', text: e.title }),
-                el('span', { class: 'gantt__kind', text: EM.kindLabel(e.kind) })
+                useSteps ? null : el('span', { class: 'gantt__kind', text: EM.kindName(e) })
               ]),
               tr
             ]));
           });
+        });
+        if (!g.evs.length) {
+          box.appendChild(el('div', { class: 'gantt__row gantt__row--item' }, [
+            el('a', { class: 'gantt__name gantt__name--item', href: '/schedule/' }, el('span', { class: 'gantt__iname muted', text: 'まだ予定がありません（スケジュールから追加）' })),
+            el('div', { class: 'gantt__track' })
+          ]));
+        }
       });
 
       // 今日が見える位置まで横に送る（左端に少し余白）
