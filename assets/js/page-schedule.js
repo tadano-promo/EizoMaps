@@ -22,7 +22,7 @@
     var showPast = false;   // 今月を見ているとき、終わった日（昨日まで）も出すか
     var cursor = new Date(); cursor.setDate(1);
     var qm = String(EM.param('m') || ''), qnew = String(EM.param('new') || '');
-    if (/^\d{4}-\d{2}$/.test(qm)) cursor = new Date(+qm.slice(0, 4), +qm.slice(5, 7) - 1, 1);
+    if (/^\d{4}-\d{2}$/.test(qm)) { cursor = new Date(+qm.slice(0, 4), +qm.slice(5, 7) - 1, 1); showPast = true; }   // 日ごとの予定から戻ってきたときは1日〜末日を全部出す
     if (/^\d{4}-\d{2}-\d{2}$/.test(qnew)) cursor = new Date(+qnew.slice(0, 4), +qnew.slice(5, 7) - 1, 1);
 
     EM.requireUser().then(function (u) {

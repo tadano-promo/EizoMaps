@@ -34,6 +34,7 @@
     <section id="dayBody" hidden>
       <div class="vcal-bar">
         <div class="vcal-nav">
+          <a class="btn btn--sm" id="toMonth" href="/schedule/">← 月の予定に戻る</a>
           <button class="btn btn--sm" type="button" id="prevDay" aria-label="前の日">←</button>
           <span class="vcal-month num" id="dayLabel"></span>
           <button class="btn btn--sm" type="button" id="nextDay" aria-label="次の日">→</button>
@@ -41,11 +42,12 @@
           <input type="date" id="dayPicker" class="day-picker" aria-label="日付を選ぶ">
         </div>
         <div class="vcal-nav">
-          <button class="btn btn--sm" type="button" id="copyLineBtn" title="LINE やメールに貼り付けられる文字の形でコピーします">LINE用にコピー</button>
-          <a class="btn btn--sm" id="toMonth" href="/schedule/">月の表示へ</a>
+          <button class="btn btn--sm" type="button" id="copyLineBtn" title="LINE やメールに貼り付けられる文字の形でコピーします">この日の予定を文章でコピー</button>
         </div>
       </div>
-
+      <p class="small muted day-hint">
+        「この日の予定を文章でコピー」を押すと、LINE やメールにそのまま貼れる形でコピーされます（例：■ 撮影：〇〇カフェ 9:00〜18:00）。スタッフへの連絡に使えます。
+      </p>
       <p class="small muted day-hint">
         予定（撮影など）の中の空いているところを押すと、その時間に<strong>タイムテーブル</strong>（担当ごとの細かい流れ。例：7:00 車両 弁当ピックアップ）を入れられます。
         夜をまたぐときは 25:00 のように書けます。
