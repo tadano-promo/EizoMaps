@@ -362,6 +362,13 @@
       KINDS.forEach(function (k) { kind.appendChild(el('option', { value: k[0], text: k[1] })); });
       EM.$('#evProject').addEventListener('change', syncVisibilityRow);
       EM.$('#evKind').addEventListener('change', syncKindRow);
+      // 日付と時刻：終了は、開始より前を選べないようにする（2026-11-29 翠くん）
+      EM.$('#evStart').addEventListener('change', syncDateTime);
+      EM.$('#evEnd').addEventListener('change', syncDateTime);
+      EM.$('#evStartTime').addEventListener('change', function () { syncDateTime(true); });
+      EM.$('#evEndTime').addEventListener('change', syncDateTime);
+      // メモに貼ったオンライン会議のURLを、「場所・オンラインのURL」に自動で入れる
+      EM.$('#evNote').addEventListener('input', pickMeetingUrl);
       EM.$('#evRepeat').addEventListener('change', syncRepeatRow);
       EM.$('#evRepeatCount').addEventListener('input', syncRepeatRow);
       EM.$('#evStart').addEventListener('change', syncRepeatRow);
@@ -419,6 +426,30 @@
       var k = EM.$('#evKind').value;
       EM.$('#evKindLabelRow').hidden = k !== 'other';
       EM.$('#evTitle').placeholder = EM.KIND_HINT[k] || '例：撮影1日目';
+    }
+
+    /* ---- 日付と時刻のそろえ（2026-11-29 翠くん）----
+       ・終了日は、開始日より前を選べない（開始日を後ろにずらしたら、終了日もそこまで進める）
+       ・同じ日のうちは、終了時刻は開始時刻より前を選べない。開始時刻を入れたら、終了時刻は1時間後を入れておく
+       ・日をまたぐ予定（深夜までの撮影など）は、終了日を次の日にすれば、終了時刻は自由に入れられる */
+    function plusHour(t) { var p = t.split(':'), m = Math.min(+p[0] * 60 + +p[1] + 60, 23 * 60 + 59); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
+    function syncDateTime(fromStartTime) {
+      var s = EM.$('#evStart'), e = EM.$('#evEnd'), st = EM.$('#evStartTime'), et = EM.$('#evEndTime');
+      e.min = s.value || '';
+      if (s.value && (!e.value || e.value < s.value)) e.value = s.value;
+      var sameDay = s.value && e.value === s.value;
+      et.min = (sameDay && st.value) ? st.value : '';
+      if (st.value && sameDay && (fromStartTime === true ? (!et.value || et.value <= st.value) : (et.value && et.value < st.value))) et.value = plusHour(st.value);
+    }
+    // オンライン会議のURL（Zoom・Google Meet・Teams・Webex など）
+    var MEET_RE = /https?:\/\/(?:[\w-]+\.)*(?:zoom\.us|meet\.google\.com|teams\.microsoft\.com|teams\.live\.com|webex\.com|whereby\.com)\/[^\s<>"'）)、。]+/i;
+    function pickMeetingUrl() {
+      var loc = EM.$('#evLocation');
+      if (loc.value.trim()) return;                      // もう入っていれば、上書きしない
+      var m = EM.$('#evNote').value.match(MEET_RE);
+      if (!m) return;
+      loc.value = m[0].slice(0, 500);
+      EM.toast('オンライン会議のURLを「場所・オンラインのURL」に入れました');
     }
 
     /* ---- 繰り返しと、「◯日後」に続く予定（2026-11-29 翠くん）----
@@ -494,7 +525,7 @@
       EM.$('#evVisibility').checked = false;
       EM.$('#evDeleteBtn').hidden = true;
       EM.$('#evDayLink').hidden = true;
-      editing = null; resetSeries(true);
+      editing = null; resetSeries(true); syncDateTime();
       syncVisibilityRow(); syncKindRow();
       showForm();
     }
@@ -519,6 +550,7 @@
       EM.$('#evDayLink').href = '/schedule/day.html?d=' + e.starts_on;
       EM.$('#evDayLink').hidden = false;
       editing = e; resetSeries(false);   // 繰り返し・◯日後は、新しく作るときだけ選べる
+      syncDateTime();
       syncVisibilityRow(); syncKindRow();
       showForm();
     }
@@ -549,6 +581,7 @@
 
       var st = EM.$('#evStartTime').value, et = EM.$('#evEndTime').value;
       if (!st && et) { EM.notice(msg, '終了時刻だけの指定はできません。開始時刻も入れてください。', 'error'); return; }
+      if (st && et && ends === starts && et < st) { EM.notice(msg, '終了時刻が、開始時刻より前になっています。日をまたぐ予定は、終了日を次の日にしてください。', 'error'); return; }
 
       var pv = EM.$('#evProject').value;
       var newName = EM.$('#evNewProject').value.trim();
