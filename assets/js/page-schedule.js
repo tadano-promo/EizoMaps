@@ -161,13 +161,13 @@
     }
 
     EM.$('#prevMonth').addEventListener('click', function () {
-      cursor = new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1); showPast = false; load();
+      cursor = new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1); showPast = false; load(); freshSync();
     });
     EM.$('#nextMonth').addEventListener('click', function () {
-      cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1); showPast = false; load();
+      cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1); showPast = false; load(); freshSync();
     });
     EM.$('#thisMonth').addEventListener('click', function () {
-      cursor = new Date(); cursor.setDate(1); showPast = true; load();   // 今月ボタン：1日〜末日を全部出す（2026-11-29 翠くん）
+      cursor = new Date(); cursor.setDate(1); showPast = true; load(); freshSync();   // 今月ボタン：1日〜末日を全部出す（2026-11-29 翠くん）
     });
 
     /* ---------------- 描画 ---------------- */
@@ -524,6 +524,7 @@
     }
 
     function openNew() {
+      freshSync();
       EM.$('#eventFormTitle').textContent = '予定を追加';
       EM.$('#evId').value = '';
       EM.$('#evProject').value = '';
@@ -554,6 +555,7 @@
     }
 
     function openEdit(e) {
+      freshSync();
       EM.$('#eventFormTitle').textContent = '予定を編集';
       EM.$('#evId').value = e.id;
       EM.$('#evProject').value = e.sched_project_id ? 'sp:' + e.sched_project_id : (e.project_id ? 'rq:' + e.project_id : '');
@@ -722,7 +724,7 @@
     function hm(t) { return t ? String(t).slice(0, 5) : ''; }
     function toMin(t) { var p = String(t).split(':'); return (+p[0]) * 60 + (+p[1]); }
     function checkOverlap(row, id) {
-      if (row.kind === 'private') return Promise.resolve(true);
+      if (row.kind === 'private') return googleHits(row).then(function (gh) { return !gh.length || confirmGoogle(gh, ''); });
       var q = sb.from('schedule_events').select('id,title,kind,starts_on,ends_on,start_time,end_time')
         .eq('owner_user_id', me.id).lte('starts_on', row.ends_on).gte('ends_on', row.starts_on).limit(50);
       return q.then(function (r) {
@@ -737,12 +739,54 @@
           }
           return true;
         });
-        if (!hits.length) return true;
-        var lines = hits.slice(0, 3).map(function (e) {
-          return '・' + e.starts_on.slice(5).replace('-', '/') + ' ' + (e.start_time ? hm(e.start_time) + (e.end_time ? '〜' + hm(e.end_time) : '') + ' ' : '') + e.title;
+        return googleHits(row).then(function (gh) {
+          if (!hits.length && !gh.length) return true;
+          var text = '';
+          if (hits.length) {
+            text = 'Eizo Maps のほかの予定と重なっています。\n' + hits.slice(0, 3).map(function (e) {
+              return '・' + e.starts_on.slice(5).replace('-', '/') + ' ' + (e.start_time ? hm(e.start_time) + (e.end_time ? '〜' + hm(e.end_time) : '') + ' ' : '') + e.title;
+            }).join('\n') + (hits.length > 3 ? '\nほか' + (hits.length - 3) + '件' : '') + '\n\n';
+          }
+          return confirmGoogle(gh, text);
         });
-        return confirm('ほかの予定と重なっています。\n' + lines.join('\n') + (hits.length > 3 ? '\nほか' + (hits.length - 3) + '件' : '') + '\n\nこのまま保存しますか？');
       }).catch(function () { return true; });
+    }
+
+    function confirmGoogle(gh, eizoText) {
+      var text = '';
+      if (gh.length) {
+        text = 'Google カレンダーの予定と重なっています。\n' + gh.slice(0, 3).map(function (g) {
+          return '・' + g.start_day.slice(5).replace('-', '/') + ' ' + (g.start_time ? g.start_time + '〜' + g.end_time : '終日') + ' ' + g.title;
+        }).join('\n') + (gh.length > 3 ? '\nほか' + (gh.length - 3) + '件' : '') + '\n\n';
+      }
+      return confirm(text + eizoText + 'このまま保存しますか？');
+    }
+
+    // Google カレンダーにすでに入っている予定と重なるか（2026-11-29 翠くん：Eizo Maps を使ってバッティングしないように）
+    // 保存のたびに Google から直接読むので、さっき Google に入れた予定も見える。件名は保存しない
+    function googleHits(row) {
+      if (!gcal || !gcal.connected || !gcal.sync_pull || row.ends_on < row.starts_on) return Promise.resolve([]);
+      var span = EM.dayDiff ? EM.dayDiff(row.starts_on, row.ends_on) : 0;
+      if (span > 60) return Promise.resolve([]);
+      var skip = importRef ? importRef.g_id : null;   // 取り込もうとしている Google の予定そのものは数えない
+      var mine = rangeOf(row.starts_on, row.ends_on, row.start_time, row.end_time);
+      return gcalCall({ action: 'my_events', from: row.starts_on, to: row.ends_on }).then(function (d) {
+        return (d.events || []).filter(function (g) {
+          if (skip && g.id === skip) return false;
+          var r = rangeOf(g.start_day, g.end_day, g.start_time, g.end_time);
+          return mine.s < r.e && r.s < mine.e;
+        });
+      }).catch(function () { return []; });
+    }
+    // 予定の「はじまり〜おわり」を、分の数にする（日付も含めて比べられるように）
+    function rangeOf(sd, ed, st, et) {
+      var base = Date.UTC(+sd.slice(0, 4), +sd.slice(5, 7) - 1, +sd.slice(8, 10)) / 60000;
+      var endBase = Date.UTC(+ed.slice(0, 4), +ed.slice(5, 7) - 1, +ed.slice(8, 10)) / 60000;
+      if (!st) return { s: base, e: endBase + 1440 };
+      var s = base + toMin(st);
+      var e = et ? endBase + toMin(et) : s + 60;
+      if (e <= s) e += 1440;   // 夜をまたぐ（例：22:00〜2:00）
+      return { s: s, e: e };
     }
 
     function remove() {
@@ -804,16 +848,23 @@
       }, 800);
     }
 
-    // ページを開いたとき、前の同期から5分以上たっていれば同期しておく
-    var openedSync = false;
+    // スケジュールで何か操作したら（開く・月を移る・予定の入力を開く）、Google と同期して最新にする（2026-11-29 翠くん）
+    // 同じ操作を続けたときに何度も Google を呼ばないよう、前の同期から1分たっていないときは見送る
+    var openedSync = false, freshAt = 0, freshBusy = false;
     function syncOnOpen() {
-      if (openedSync || !gcal || !gcal.connected) return;
+      if (openedSync) return;
       openedSync = true;
-      var last = gcal.last_sync_at ? Date.parse(gcal.last_sync_at) : 0;
-      if (Date.now() - last < 5 * 60 * 1000) return;
+      freshSync();
+    }
+    function freshSync() {
+      if (!gcal || !gcal.connected || freshBusy) return;
+      var last = Math.max(freshAt, gcal.last_sync_at ? Date.parse(gcal.last_sync_at) : 0);
+      if (Date.now() - last < 60 * 1000) return;
+      freshBusy = true; freshAt = Date.now();
       gcalCall({ action: 'sync' }).then(function () {
         return loadGcal();
-      }).then(load).catch(function () { /* 画面には出さない */ });
+      }).then(load).catch(function () { /* 画面には出さない */ })
+        .then(function () { freshBusy = false; });
     }
 
     function loadGcal() {
