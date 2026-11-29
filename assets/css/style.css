@@ -637,7 +637,7 @@ details[open] > summary.news__row::after { content: '−'; }
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px; flex-wrap: wrap; margin: 18px 0 12px;
 }
-.vcal-nav { display: flex; align-items: center; gap: 8px; }
+.vcal-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .vcal-month { font-family: var(--font-disp); font-size: 26px; letter-spacing: .04em; min-width: 108px; text-align: center; }
 
 .vcal-scroll {
@@ -698,6 +698,9 @@ a.vcal__day.is-today:hover .vcal__dnum { color: #0a0a0f; }
 }
 .vcal-past-toggle:hover { color: var(--text); border-color: var(--muted); }
 .vcal-past-toggle[hidden] { display: none; }
+.vcal-hs { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
+.vcal-hs[hidden] { display: none; }
+.vcal-hs .btn:disabled { opacity: .35; cursor: default; }
 
 .vcal__col {
   position: relative;

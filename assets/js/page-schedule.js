@@ -239,7 +239,9 @@
       var todayIdx = isThisMonth ? now.getDate() - 1 - off : -1;
       renderPastToggle(isThisMonth, now.getDate() - 1);
 
-      box.style.gridTemplateColumns = '58px repeat(' + cols.length + ', minmax(116px, 1fr))';
+      // 案件が多くても1列の幅を保ち、はみ出した分は横にスクロールする（2026-11-29 翠くん：複数の案件が同時に動く）
+      box.style.gridTemplateColumns = '58px repeat(' + cols.length + ', minmax(220px, 1fr))';
+      requestAnimationFrame(hscroll);
 
       // 見出し
       box.appendChild(el('div', { class: 'vcal__head vcal__head--date', text: '日付' }));
@@ -360,6 +362,28 @@
         timeText ? el('span', { class: 'vcal__bar-time mono', text: timeText }) : null
       ]);
       return node;
+    }
+
+    // 横にはみ出しているときだけ、左右に動かすボタンを出す（マウスだけの人でも横に動かせるように）
+    function hscroll() {
+      var sc = EM.$('.vcal-scroll');
+      if (!sc) return;
+      var bar = EM.$('#hscrollBar');
+      if (!bar) {
+        var go = function (dir) { sc.scrollBy({ left: dir * Math.max(240, sc.clientWidth * 0.6), behavior: 'smooth' }); };
+        bar = el('div', { class: 'vcal-hs', id: 'hscrollBar' }, [
+          el('button', { type: 'button', class: 'btn btn--sm', id: 'hsLeft', text: '← 左の列', onclick: function () { go(-1); } }),
+          el('span', { class: 'small muted', text: '案件が多いので、横にスクロールできます' }),
+          el('button', { type: 'button', class: 'btn btn--sm', id: 'hsRight', text: '右の列 →', onclick: function () { go(1); } })
+        ]);
+        sc.parentNode.insertBefore(bar, sc);
+        sc.addEventListener('scroll', hscroll, { passive: true });
+        window.addEventListener('resize', hscroll);
+      }
+      var over = sc.scrollWidth > sc.clientWidth + 2;
+      bar.hidden = !over;
+      EM.$('#hsLeft').disabled = sc.scrollLeft <= 2;
+      EM.$('#hsRight').disabled = sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 2;
     }
 
     // 「終わった日も表示」の切り替え（今月を見ているときだけ）
