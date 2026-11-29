@@ -155,6 +155,18 @@
       }).catch(function () { return { open: [], mine: [], counts: {} }; });
       return jobsPromise;
     }
+    // 予定がどの案件のものか（スマホで見ても分かるように、件名と一緒に出す）
+    function pjName(e) {
+      if (!data.pname) return '';
+      return (e.sched_project_id && data.pname['sp:' + e.sched_project_id]) || (e.project_id && data.pname['rq:' + e.project_id]) || '';
+    }
+    function titleWithProject(e, cls) {
+      var pn = pjName(e);
+      return el('span', { class: cls + ' home-me__tt' }, [
+        pn ? el('span', { class: 'home-me__pj', text: pn }) : null,
+        el('span', { class: 'home-me__tx', text: e.title })
+      ]);
+    }
     function cWho(p) { return p.creators && p.creators.display_name ? p.creators.display_name + ' さん' : ''; }
 
     /* ---------------- クリエイターとして使っているとき ---------------- */
@@ -162,19 +174,25 @@
       var t = EM.today();
       Promise.all([
         sb.from('creators').select('id,handle,display_name,is_published,area_pref,creator_genres(genre_id)').eq('user_id', u.id).maybeSingle(),
-        sb.from('schedule_events').select('id,kind,title,starts_on,ends_on,start_time,end_time')
+        sb.from('schedule_events').select('id,kind,title,starts_on,ends_on,start_time,end_time,project_id,sched_project_id')
           .eq('owner_user_id', u.id).gte('ends_on', EM.addDays(t, -7)).lte('starts_on', EM.addDays(t, 120))
           .order('starts_on').order('start_time', { nullsFirst: true }).limit(500),
         sb.from('projects').select('id,title,status,due_on')
           .in('status', ['offered', 'proposed', 'in_progress', 'delivered'])
           .order('due_on', { ascending: true, nullsFirst: false }).limit(20),
-        sb.from('user_home').select('widgets,todos,weather_pref,updated_at').maybeSingle()
+        sb.from('user_home').select('widgets,todos,weather_pref,updated_at').maybeSingle(),
+        // 自分で作った案件（スケジュールの案件）。2026-11-29 翠くん：「動いている案件」にも出す・予定に案件名を並べる
+        sb.from('schedule_projects').select('id,name,starts_on,ends_on,ongoing').eq('owner_user_id', u.id).order('created_at', { ascending: false }).limit(300)
       ]).then(function (r) {
         creator = (!r[0].error && r[0].data) || null;
         var name = (creator && creator.display_name) || '';
         EM.$('#homeHello').textContent = name ? 'おかえりなさい、' + name + ' さん' : 'おかえりなさい';
         data.events = (!r[1].error && r[1].data) || [];
         data.projects = (!r[2].error && r[2].data) || [];
+        data.sprojects = (r[4] && !r[4].error && r[4].data) || [];
+        data.pname = {};
+        data.sprojects.forEach(function (p) { data.pname['sp:' + p.id] = p.name; });
+        data.projects.forEach(function (p) { data.pname['rq:' + p.id] = p.title; });
         data.flags = {};
         EM.projectFlags(data.projects.map(function (p) { return p.id; })).then(function (m) { data.flags = m; renderWidgets(); });
         if (!r[3].error && r[3].data) home = r[3].data;
@@ -380,7 +398,7 @@
           grid.appendChild(el('a', {
             class: 'wk__bar' + (e.kind === 'hold' ? ' is-hold' : '') + (e.starts_on < weekFrom ? ' is-cut-l' : '') + (e.ends_on > to ? ' is-cut-r' : ''),
             href: '/schedule/day.html?d=' + (e.starts_on < weekFrom ? weekFrom : e.starts_on),
-            title: EM.kindLabel(e.kind) + '：' + e.title,
+            title: (pjName(e) ? pjName(e) + '　' : '') + EM.kindLabel(e.kind) + '：' + e.title,
             style: { gridColumn: (p.s + 1) + ' / ' + (p.f + 2), gridRow: String(p.L + 2), '--bar': col }
           }, [
             e.start_time && e.starts_on >= weekFrom ? el('span', { class: 'wk__time mono', text: e.start_time.slice(0, 5) }) : null,
@@ -402,7 +420,7 @@
       /* ---- 納品・納期まで あと◯日 ---- */
       countdown: function (body) {
         var t = EM.today(), list = [];
-        data.events.forEach(function (e) { if (e.kind === 'delivery' && e.ends_on >= t) list.push({ d: e.ends_on, title: e.title, href: '/schedule/day.html?d=' + e.ends_on, tag: '納品' }); });
+        data.events.forEach(function (e) { if (e.kind === 'delivery' && e.ends_on >= t) list.push({ d: e.ends_on, title: (pjName(e) ? pjName(e) + '／' : '') + e.title, href: '/schedule/day.html?d=' + e.ends_on, tag: '納品' }); });
         data.projects.forEach(function (p) { if (p.due_on && p.due_on >= t && p.status !== 'delivered') list.push({ d: p.due_on, title: p.title, href: '/projects/?id=' + encodeURIComponent(p.id), tag: '納期' }); });
         list.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
         if (!list.length) { emptyLine(body, 'これからの納品・納期はありません。スケジュールで種別「納品」の予定を入れると、ここで数えます。'); return; }
@@ -436,7 +454,7 @@
           body.appendChild(el('a', { class: 'home-me__row', href: '/schedule/day.html?d=' + (e.starts_on < t ? t : e.starts_on) }, [
             el('span', { class: 'home-me__when mono', text: when + (e.start_time ? ' ' + e.start_time.slice(0, 5) : '') }),
             el('span', { class: 'home-me__tag', style: { '--bar': EM.kindColor(e.kind) }, text: EM.kindLabel(e.kind) }),
-            el('span', { class: 'home-me__title', text: e.title })
+            titleWithProject(e, 'home-me__title')
           ]));
         });
         body.appendChild(el('div', { class: 'wg__foot' }, el('a', { class: 'small', href: '/schedule/', text: 'スケジュールを開く →' })));
@@ -444,8 +462,19 @@
 
       /* ---- 動いている案件 ---- */
       projects: function (body) {
+        var t = EM.today();
         var ps = data.projects.slice(0, 4);
-        if (!ps.length) emptyLine(body, '今動いている案件はありません。');
+        // 自分で作った案件（スケジュールの案件）も出す。終わった案件（おわりの日が過ぎたもの）は出さない
+        var sps = (data.sprojects || []).filter(function (p) { return p.ongoing || !p.ends_on || p.ends_on >= t; }).slice(0, 6);
+        if (!ps.length && !sps.length) emptyLine(body, '今動いている案件はありません。');
+        sps.forEach(function (p) {
+          var when = p.starts_on && p.starts_on > t ? EM.mdw(p.starts_on) + 'から' : (p.ends_on ? EM.mdw(p.ends_on) + 'まで' : (p.ongoing ? '継続中' : ''));
+          body.appendChild(el('a', { class: 'home-me__row', href: '/schedule/projects.html' }, [
+            el('span', { class: 'home-me__tag', text: '自分の案件' }),
+            el('span', { class: 'home-me__title', text: p.name }),
+            when ? el('span', { class: 'home-me__when mono', text: when }) : null
+          ]));
+        });
         ps.forEach(function (p) {
           body.appendChild(el('a', { class: 'home-me__row', href: '/projects/?id=' + encodeURIComponent(p.id) }, [
             EM.statusBadge(p.status),
@@ -453,7 +482,10 @@
             p.due_on ? el('span', { class: 'home-me__when mono', text: '納期 ' + EM.mdw(p.due_on) }) : null
           ].concat(EM.projectBadges(p, (data.flags || {})[p.id], { max: 1 }))));
         });
-        body.appendChild(el('div', { class: 'wg__foot' }, el('a', { class: 'small', href: '/projects/', text: '案件管理を開く →' })));
+        body.appendChild(el('div', { class: 'wg__foot' }, [
+          el('a', { class: 'small', href: '/schedule/projects.html', text: '自分の案件 →' }),
+          el('a', { class: 'small', href: '/projects/', text: '依頼の案件管理 →' })
+        ]));
       },
 
       /* ---- やること（入れたらすぐ保存） ---- */
