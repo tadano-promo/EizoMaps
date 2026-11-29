@@ -757,7 +757,7 @@ a.vcal__day.is-today:hover .vcal__dnum { color: #0a0a0f; }
 .gday__list { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; }
 .gday__list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; }
 .gday__title { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
-.gday__import { margin-left: auto; }
+.gday__btns { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
 .gday__time { color: var(--muted); font-size: 12px; min-width: 92px; }
 
 /* 空き状況 */

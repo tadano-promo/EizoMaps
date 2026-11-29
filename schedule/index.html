@@ -191,6 +191,15 @@
               <input type="checkbox" id="gcalPull">
               <span>Google の予定を「埋まっている日」に含める</span>
             </label>
+            <label class="checkbox">
+              <input type="checkbox" id="gcalWarnAllday">
+              <span>Google の「終日」の予定とも、重なりを確かめる</span>
+            </label>
+            <p class="small muted gcal-sub">
+              予定を保存するとき、Google カレンダーの予定と重なっていたら確認を出します。
+              「終日」の予定は、毎月のメモ（例：請求書発行期間）に使う人が多いので、はじめは確かめません。
+              撮影などを終日で入れている人は、ここをオンにしてください。
+            </p>
           </div>
           <div id="gcalBusyWrap" class="gcal-accounts-area">
             <p class="small muted" id="gcalBusyHint">タップしたカレンダーの予定を「埋まっている日」に含めます。件名はあなただけに見えます。</p>
