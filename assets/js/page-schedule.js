@@ -201,7 +201,7 @@
         .map(function (p) { return { sp: p.id, label: p.name }; })
         .concat(projects.filter(function (p) { return used[p.id] || live[p.status]; })
           .map(function (p) { return { id: p.id, label: p.title }; }))
-        .slice(0, 8);
+        .slice(0, 40);   // 前は8列まで。案件が多い人もいるので広げた（はみ出した分は横スクロール）
       cols.push({ id: null, label: '個人の予定' });
       // Google カレンダーの予定は別の列に分ける（Eizo Maps の予定と重なって隠れないように）
       if (gcal && gcal.connected && gcal.sync_pull) cols.push({ g: true, label: 'Google の予定' });
