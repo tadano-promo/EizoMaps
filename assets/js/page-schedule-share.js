@@ -133,7 +133,7 @@
               el('strong', { text: e.title }),
               el('span', { class: 'mono share-ev__time', text: spanText(e, day) })
             ]),
-            e.location ? el('p', { class: 'small', text: '場所：' + e.location }) : null,
+            e.location ? el('p', { class: 'small' }, [document.createTextNode(/^https?:\/\//i.test(e.location) ? 'オンライン：' : '場所：')].concat(EM.linkify ? EM.linkify(e.location) : [document.createTextNode(e.location)])) : null,
             e.note ? el('p', { class: 'small muted share-ev__note', text: e.note }) : null
           ]);
           // 班ごとの小枠
