@@ -132,17 +132,21 @@
         ul.appendChild(el('li', {}, [
           el('span', { class: 'gday__time mono', text: gTime(e, key) }),
           el('span', { class: 'gday__title', text: e.title }),
-          e.id ? el('button', { type: 'button', class: 'btn btn--sm gday__import', text: 'Eizo Maps に取り込む', onclick: function () { startImport(e); } }) : null
+          e.id ? el('span', { class: 'gday__btns' }, [
+            el('button', { type: 'button', class: 'btn btn--sm', text: '案件に入れる', onclick: function () { startImport(e, false); } }),
+            el('button', { type: 'button', class: 'btn btn--sm', text: 'これを新しい案件にする', onclick: function () { startImport(e, true); } })
+          ]) : null
         ]));
       });
       box.appendChild(ul);
-      box.appendChild(el('p', { class: 'small muted', text: '件名はあなたの画面にだけ表示しています（Eizo Maps には保存していません）。ほかの人には「予定あり」とだけ見えます。「取り込む」を押すと、この予定が Eizo Maps の予定になります（Google のもとの予定とつながり、Google に2つ目は作りません）。' }));
+      box.appendChild(el('p', { class: 'small muted', text: '件名はあなたの画面にだけ表示しています（Eizo Maps には保存していません）。ほかの人には「予定あり」とだけ見えます。「案件に入れる」は、今ある案件（または新しい案件）にこの予定を入れます。「これを新しい案件にする」は、この予定の名前と期間で案件を作ります（例：Google の「◯◯CM 12/1〜12/10」→ 案件「◯◯CM」）。どちらも Google のもとの予定とつながり、Google に2つ目は作りません。' }));
       box.hidden = false;
       box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
     // Google の予定を、Eizo Maps の予定として取り込む（案件と種別を選んで保存すると、Google のもとの予定とつながる）
-    function startImport(e) {
+    // asProject：この Google の予定の名前と期間で、新しい案件（大枠）を作る（2026-11-29 翠くん）
+    function startImport(e, asProject) {
       openNew();
       importRef = { g_id: e.id, cal: e.cal, acct: e.acct || null };
       EM.$('#eventFormTitle').textContent = 'Google の予定を取り込む';
@@ -155,8 +159,21 @@
       EM.$('#evLocation').value = e.location || '';
       EM.$('#evNote').value = e.note || '';
       EM.$('#evSeriesBox').hidden = true;   // 取り込みでは、繰り返しは使わない
+      if (asProject) {
+        EM.$('#eventFormTitle').textContent = 'Google の予定から、新しい案件を作る';
+        EM.$('#evProject').value = 'new';
+        EM.$('#evNewProject').value = (e.title || '').slice(0, 100);
+        EM.$('#evProjStart').value = e.start_day;
+        EM.$('#evProjEnd').value = e.end_day;
+        EM.$('#evKind').value = 'hold';
+      }
       syncDateTime(); syncVisibilityRow(); syncKindRow();
-      EM.notice(msg, 'Google の予定「' + (e.title || '') + '」を取り込みます。案件と種別を選んで保存してください。Google のもとの予定とつながるので、Google に2つ目は作りません。Google の予定の件名・メモは、取り込んだあとも Google 側はそのままです。', 'ok');
+      if (asProject) {
+        EM.notice(msg, 'Google の予定「' + (e.title || '') + '」の名前と期間（' + e.start_day.slice(5).replace('-', '/') + '〜' + e.end_day.slice(5).replace('-', '/') + '）で、新しい案件を作ります。案件の名前は変えられます。保存すると、案件ができて、この予定がその中に入ります（Google のもとの予定とつながるので、Google に2つ目は作りません）。', 'ok');
+        showForm();
+        return;
+      }
+      EM.notice(msg, 'Google の予定「' + (e.title || '') + '」を案件に入れます。案件と種別を選んで保存してください（「＋ 新しい案件を作る」も選べます）。Google のもとの予定とつながるので、Google に2つ目は作りません。Google の予定の件名・メモは、取り込んだあとも Google 側はそのままです。', 'ok');
       showForm();
     }
 
