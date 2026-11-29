@@ -10,8 +10,9 @@
     if (!sb) return;
 
     var KIND = {
-      shoot: ['撮影', '#e8ff47'], edit: ['編集', '#7ad1ff'], meeting: ['打合せ', '#b79cff'],
-      delivery: ['納品', '#4ade80'], hold: ['仮押さえ', '#ff9d5c'], other: ['その他', '#9aa0b5'], private: ['予定', '#5a6072']
+      plan: ['企画', '#ff8fb1'], scout: ['ロケハン', '#d4b483'], shoot: ['撮影', '#e8ff47'], edit: ['編集', '#7ad1ff'],
+      review: ['確認', '#5eead4'], delivery: ['納品', '#4ade80'], publish: ['投稿・公開', '#f0abfc'], report: ['レポート', '#94a3ff'],
+      meeting: ['打合せ', '#b79cff'], hold: ['仮押さえ', '#ff9d5c'], other: ['その他', '#9aa0b5'], private: ['予定', '#5a6072']
     };
     var WD = ['日', '月', '火', '水', '木', '金', '土'];
     var token = String(EM.param('t') || '');

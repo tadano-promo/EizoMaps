@@ -9,17 +9,9 @@
     if (!sb) return;
 
     var ROW = 34;                 // 1日ぶんの高さ(px)。CSS の grid-auto-rows と合わせる
-    var EV_COLS = 'id,owner_user_id,project_id,sched_project_id,kind,title,note,location,starts_on,ends_on,start_time,end_time,busy,visibility,color';
+    var EV_COLS = 'id,owner_user_id,project_id,sched_project_id,kind,kind_label,title,note,location,starts_on,ends_on,start_time,end_time,busy,visibility,color';
 
-    var KINDS = [
-      ['shoot',    '撮影',    '#e8ff47'],
-      ['edit',     '編集',    '#7ad1ff'],
-      ['meeting',  '打合せ',  '#b79cff'],
-      ['delivery', '納品',    '#4ade80'],
-      ['hold',     '仮押さえ', '#ff9d5c'],
-      ['other',    'その他',  '#9aa0b5'],
-      ['private',  '非公開',  '#5a6072']
-    ];
+    var KINDS = EM.KINDS;   // 種別の元は app.js（2026-11-29 に1か所へまとめた）
     function kindLabel(k) { for (var i = 0; i < KINDS.length; i++) if (KINDS[i][0] === k) return KINDS[i][1]; return k; }
     function kindColor(k) { for (var i = 0; i < KINDS.length; i++) if (KINDS[i][0] === k) return KINDS[i][2]; return '#9aa0b5'; }
 
@@ -325,7 +317,7 @@
         title: e.title + (e.location ? ' / ' + e.location : ''),
         onclick: function () { mine ? openEdit(e) : openView(e); }
       }, [
-        el('span', { class: 'vcal__bar-kind', text: kindLabel(e.kind) }),
+        el('span', { class: 'vcal__bar-kind', text: EM.kindName(e) }),
         el('span', { class: 'vcal__bar-title', text: e.title }),
         timeText ? el('span', { class: 'vcal__bar-time mono', text: timeText }) : null
       ]);
@@ -369,6 +361,11 @@
       var kind = EM.$('#evKind');
       KINDS.forEach(function (k) { kind.appendChild(el('option', { value: k[0], text: k[1] })); });
       EM.$('#evProject').addEventListener('change', syncVisibilityRow);
+      EM.$('#evKind').addEventListener('change', syncKindRow);
+      EM.$('#evProjOngoing').addEventListener('change', function () {
+        EM.$('#evProjEnd').disabled = this.checked;
+        if (this.checked) EM.$('#evProjEnd').value = '';
+      });
       EM.$('#newEventBtn').addEventListener('click', function () { openNew(); });
       EM.$('#evCancelBtn').addEventListener('click', closeForm);
       EM.$('#evSaveBtn').addEventListener('click', save);
@@ -403,7 +400,14 @@
       EM.$('#evVisibilityRow').hidden = !isRq;
       if (!isRq) EM.$('#evVisibility').checked = false;
       EM.$('#evNewProjectRow').hidden = v !== 'new';
+      EM.$('#evNewProjectPeriod').hidden = v !== 'new';
       if (v === 'new') setTimeout(function () { EM.$('#evNewProject').focus(); }, 50);
+    }
+    // 種別に合わせて、「その他」の名前の欄と、件名の例を切りかえる
+    function syncKindRow() {
+      var k = EM.$('#evKind').value;
+      EM.$('#evKindLabelRow').hidden = k !== 'other';
+      EM.$('#evTitle').placeholder = EM.KIND_HINT[k] || '例：撮影1日目';
     }
 
     function openNew() {
@@ -411,9 +415,14 @@
       EM.$('#evId').value = '';
       EM.$('#evProject').value = '';
       EM.$('#evNewProject').value = '';
-      EM.$('#evKind').value = 'shoot';
+      EM.$('#evKind').value = 'plan';
+      EM.$('#evKindLabel').value = '';
+      EM.$('#evProjStart').value = ''; EM.$('#evProjEnd').value = ''; EM.$('#evProjOngoing').checked = false; EM.$('#evProjEnd').disabled = false;
       EM.$('#evTitle').value = '';
-      var d = ymd(new Date(cursor.getFullYear(), cursor.getMonth(), 1));
+      // はじめの日付：いま見ている月が今月なら「今日」、ほかの月ならその月の1日（毎回1日から選び直す手間をなくす）
+      var nowD = new Date();
+      var d = (cursor.getFullYear() === nowD.getFullYear() && cursor.getMonth() === nowD.getMonth())
+        ? ymd(nowD) : ymd(new Date(cursor.getFullYear(), cursor.getMonth(), 1));
       EM.$('#evStart').value = d;
       EM.$('#evEnd').value = d;
       EM.$('#evStartTime').value = '';
@@ -424,7 +433,7 @@
       EM.$('#evVisibility').checked = false;
       EM.$('#evDeleteBtn').hidden = true;
       EM.$('#evDayLink').hidden = true;
-      syncVisibilityRow();
+      syncVisibilityRow(); syncKindRow();
       showForm();
     }
 
@@ -434,6 +443,7 @@
       EM.$('#evProject').value = e.sched_project_id ? 'sp:' + e.sched_project_id : (e.project_id ? 'rq:' + e.project_id : '');
       EM.$('#evNewProject').value = '';
       EM.$('#evKind').value = e.kind;
+      EM.$('#evKindLabel').value = e.kind_label || '';
       EM.$('#evTitle').value = e.title;
       EM.$('#evStart').value = e.starts_on;
       EM.$('#evEnd').value = e.ends_on;
@@ -446,13 +456,13 @@
       EM.$('#evDeleteBtn').hidden = false;
       EM.$('#evDayLink').href = '/schedule/day.html?d=' + e.starts_on;
       EM.$('#evDayLink').hidden = false;
-      syncVisibilityRow();
+      syncVisibilityRow(); syncKindRow();
       showForm();
     }
 
     // 他人（案件の相手）の予定は読むだけ
     function openView(e) {
-      EM.notice(msg, [kindLabel(e.kind), e.title, e.location, e.starts_on + '〜' + e.ends_on]
+      EM.notice(msg, [EM.kindName(e), e.title, e.location, e.starts_on + '〜' + e.ends_on]
         .filter(Boolean).join(' / '), 'ok');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -465,10 +475,12 @@
     function closeForm() { EM.$('#eventForm').hidden = true; EM.notice(msg, ''); }
 
     function save() {
-      var title = EM.$('#evTitle').value.trim();
+      var kindV = EM.$('#evKind').value;
+      var kindLbl = kindV === 'other' ? EM.$('#evKindLabel').value.trim() : '';
+      // 件名は任意。空なら、種別の名前をそのまま件名にする（「何を入れたらいいか分からない」をなくす）
+      var title = EM.$('#evTitle').value.trim() || kindLbl || kindLabel(kindV);
       var starts = EM.$('#evStart').value;
       var ends = EM.$('#evEnd').value || starts;
-      if (!title) { EM.notice(msg, '件名を入力してください。', 'error'); return; }
       if (!starts) { EM.notice(msg, '開始日を入力してください。', 'error'); return; }
       if (ends < starts) { EM.notice(msg, '終了日は開始日以降にしてください。', 'error'); return; }
 
@@ -478,12 +490,16 @@
       var pv = EM.$('#evProject').value;
       var newName = EM.$('#evNewProject').value.trim();
       if (pv === 'new' && !newName) { EM.notice(msg, '新しい案件の名前を入れてください（例：◯◯CM）。', 'error'); return; }
+      if (pv === 'new' && !EM.$('#evProjOngoing').checked && EM.$('#evProjStart').value && EM.$('#evProjEnd').value && EM.$('#evProjEnd').value < EM.$('#evProjStart').value) {
+        EM.notice(msg, '案件の期間は、おわりを、はじまり以降の日にしてください。', 'error'); return;
+      }
       var pid = pv.indexOf('rq:') === 0 ? pv.slice(3) : null;
       var spid = pv.indexOf('sp:') === 0 ? pv.slice(3) : null;
       var row = {
         project_id: pid,
         sched_project_id: spid,
-        kind: EM.$('#evKind').value,
+        kind: kindV,
+        kind_label: kindLbl || null,
         title: title,
         note: EM.$('#evNote').value.trim() || null,
         location: EM.$('#evLocation').value.trim() || null,
@@ -499,7 +515,9 @@
       var btn = EM.$('#evSaveBtn'); btn.setAttribute('aria-busy', 'true');
       // 「新しい案件を作る」を選んだときは、先に案件を作ってから予定を保存する
       var preFn = function () { return pv === 'new'
-        ? sb.from('schedule_projects').insert({ name: newName }).select('id,name').single().then(function (r) {
+        ? sb.from('schedule_projects').insert({ name: newName, starts_on: EM.$('#evProjStart').value || null,
+            ends_on: EM.$('#evProjOngoing').checked ? null : (EM.$('#evProjEnd').value || null), ongoing: EM.$('#evProjOngoing').checked
+          }).select('id,name').single().then(function (r) {
             if (r.error) throw r.error;
             sprojects.unshift(r.data);
             row.sched_project_id = r.data.id;
@@ -590,8 +608,10 @@
       quietTimer = setTimeout(function () {
         gcalCall({ action: 'sync' }).then(function (d) {
           if (d && d.removed_from_eizo) load();
+          // ボタンを押さなくても Google に入っていることが、見て分かるように知らせる（2026-11-29 翠くん）
+          if (gcal.sync_push) EM.toast('Google カレンダーにも反映しました');
           return loadGcal();
-        }).catch(function () { /* 次の自動同期に任せる */ });
+        }).catch(function () { EM.toast('Google カレンダーへの反映は、少しあとで自動でやり直します'); });
       }, 800);
     }
 
