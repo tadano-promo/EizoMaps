@@ -755,17 +755,23 @@ Deno.serve(async (req) => {
       const { data: acc } = await db.from('calendar_accounts').select('id,refresh_token_enc').eq('id', id).eq('user_id', user.id).maybeSingle();
       if (!acc) return json({ error: 'そのアカウントは見つかりません' }, 400, origin);
       // このアカウントに書き出した予定は、Google 側から消してから外す（Google に置き去りにしない）
+      // ただし「取り込んだ予定」（もともと Google にあった予定）は消さない。つながりだけ切る（2026-12-16 翠くん）
       try {
         const t = await accessToken(await decrypt(acc.refresh_token_enc));
         const gh = { Authorization: `Bearer ${t}`, 'Content-Type': 'application/json' };
-        const { data: evs } = await db.from('schedule_events').select('id,google_event_id,google_calendar_id')
+        const { data: evs } = await db.from('schedule_events').select('id,google_event_id,google_calendar_id,google_import_state')
           .eq('owner_user_id', user.id).eq('google_account_id', id).not('google_event_id', 'is', null).limit(300);
         for (const e of evs ?? []) {
+          if (e.google_import_state === 'imported') continue;
           await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(e.google_calendar_id ?? 'primary')}/events/${encodeURIComponent(e.google_event_id)}`,
             { method: 'DELETE', headers: gh });
         }
       } catch (_) { /* 許可が切れていても、こちらの片づけは続ける */ }
-      // 予定は Eizo Maps に残し、次の同期で今の書き出し先に書き直す
+      // 取り込んだ予定は、Eizo Maps に残してつながりだけ切る（Google のもとの予定はそのまま。ほかのカレンダーに書き直さない）
+      await db.from('schedule_events')
+        .update({ google_event_id: null, google_calendar_id: null, google_account_id: null, google_synced_at: null, google_import_state: 'detached' })
+        .eq('owner_user_id', user.id).eq('google_account_id', id).eq('google_import_state', 'imported');
+      // ほかの予定は Eizo Maps に残し、次の同期で今の書き出し先に書き直す
       await db.from('schedule_events')
         .update({ google_event_id: null, google_calendar_id: null, google_account_id: null, google_synced_at: null })
         .eq('owner_user_id', user.id).eq('google_account_id', id);
