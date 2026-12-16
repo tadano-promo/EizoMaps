@@ -91,7 +91,11 @@
           if (pc) pc.hidden = true; if (pl) pl.hidden = false;
           WIDGETS = CLIENT_WIDGETS; loadClient(u);
         }
-        else loadCreator(u);
+        else {
+          // 登録済みのクリエイターには、登録をすすめる「3つの軸」は出さない（2026-12-17）
+          var pcr = EM.$('#pitchCreator'); if (pcr) pcr.hidden = true;
+          loadCreator(u);
+        }
       });
     }
 
