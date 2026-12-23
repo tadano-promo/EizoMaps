@@ -49,7 +49,7 @@
       if (!clientId) { renderActive(box, []); return; }
       return Promise.all([
         sb.from('projects')
-          .select('id,title,kind,status,budget_amount,updated_at,creators(id,display_name)')
+          .select('id,title,kind,status,budget_amount,due_on,updated_at,' + EM.DEAL_COLS + ',creators(id,display_name)')
           .eq('client_id', clientId).order('updated_at', { ascending: false }).limit(100),
         sb.from('reviews').select('project_id').eq('reviewer_id', user.id)
       ]).then(function (r) {
@@ -71,7 +71,7 @@
       return el('div', { class: 'card cl-proj' }, [
         el('a', { class: 'cl-proj__main', href: '/projects/?id=' + encodeURIComponent(p.id) }, [
           el('p', { class: 'pf-title', text: p.title }),
-          el('p', { class: 'small muted', text: [who ? who + ' さん' : '', p.kind, EM.budgetLabel(p.budget_amount)].filter(Boolean).join(' / ') })
+          el('p', { class: 'small muted', text: [who ? who + ' さん' : '', p.kind, EM.dealMoney(p), EM.dealDue(p) ? '納期 ' + EM.mdw(EM.dealDue(p)) : ''].filter(Boolean).join(' / ') })
         ]),
         el('div', { class: 'row' }, [EM.statusBadge(p.status)].concat(EM.projectBadges(p, flags[p.id])).concat([el('span', { class: 'small muted', text: EM.date(p.updated_at) })]).concat(extra || []))
       ]);

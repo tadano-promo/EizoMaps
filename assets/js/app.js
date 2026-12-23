@@ -230,6 +230,7 @@
     ];
     for (var i = 0; i < map.length; i++) if (m.indexOf(map[i][0]) !== -1) return map[i][1];
     // 日本語を含まない（英語だけの）メッセージは、そのまま出さない
+    m = m.replace(/いまの状態: ([a-z_]+)/, function (_, s) { return 'いまの状態：' + ((EM.STATUS_LABEL && EM.STATUS_LABEL[s]) || s); });
     if (!/[\u3040-\u30ff\u4e00-\u9fff]/.test(m)) return 'うまくいきませんでした。時間をおいてもう一度お試しください。';
     return m;
   };
@@ -788,6 +789,18 @@
     if (v === null || v === undefined) return '未定';
     for (var i = 0; i < EM.BUDGETS.length; i++) if (EM.BUDGETS[i].v === Number(v)) return EM.BUDGETS[i].l;
     return Number(v).toLocaleString('ja-JP') + '円';
+  };
+
+  /* 依頼フォームと募集の予算は「幅」で選ぶ（保存しているのは幅の下の額）。その額をそのまま金額として扱わないための見分け（2026-12-23） */
+  EM.isBudgetRange = function (v) {
+    return v !== null && v !== undefined && EM.BUDGETS.some(function (b) { return b.v === Number(v); });
+  };
+  /* 案件の「いまの納期」「いまの金額」：確定した見積もり → 始めたときの条件 → 依頼したときの希望 の順（2026-12-23） */
+  EM.DEAL_COLS = 'terms_amount,terms_due_on,final_amount,final_due_on';
+  EM.dealDue = function (p) { return p.final_due_on || p.terms_due_on || p.due_on || null; };
+  EM.dealMoney = function (p) {
+    var v = p.final_amount != null ? p.final_amount : p.terms_amount;
+    return v != null ? Number(v).toLocaleString('ja-JP') + '円' : EM.budgetLabel(p.budget_amount);
   };
 
   EM.STATUS_LABEL = {
