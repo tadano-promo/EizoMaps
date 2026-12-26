@@ -77,6 +77,7 @@
      ・message_like    … メッセージにいいねを押した（kind：project／dm。取り消しは送らない）
      ・share_profile   … 自分のページを SNS に貼る・紹介するボタンを押した（to：bio／x／threads）
      ・quote_check     … 見積もりの抜けチェックを実行した（side：issue／receive、missing_must：必ず書く項目の足りない数。文章は送らない）
+     ・app_install／push_on … ホーム画面に追加した／スマホの通知をオンにした（os：ios／android／pc）
      ・cta_click       … コラム・トップのボタンや data-cta の付いたリンクが押された（cta_id・cta_text）
      名前・メール・本文などの個人の情報は送らない。解析が動いていないとき（手元の試しなど）は何もしない。
      done を渡すと、送り終わってから（長くても1.2秒で）呼ぶ（すぐ別のページに移るときに記録が消えないように） */
@@ -389,7 +390,8 @@
   EM.signOut = function () {
     var sb = EM.sb();
     if (!sb) return Promise.resolve();
-    return sb.auth.signOut().then(function () { location.href = '/'; });
+    // この端末の通知も外す（次に使う人に、前の人のお知らせが出ないように）
+    return (EM.pwa ? EM.pwa.disable() : Promise.resolve()).then(function () { return sb.auth.signOut(); }).then(function () { location.href = '/'; });
   };
 
   /* ---------- 日本の祝日（計算で出す。振替休日・国民の休日も含む） ----------
@@ -1052,13 +1054,13 @@
     ['/estimate/check/?as=receive', '見積もりの抜けチェック'],
     ['/report/', '問題報告']
   ];
-  var NAV_FOOT = [
+  var NAV_FOOT = (cfg.APP_GUIDE ? [['/app/', 'アプリのように使う']] : []).concat([
     ['/companies/', '依頼した会社の評価'],
     ['/terms/', '利用規約'],
     ['/privacy/', 'プライバシーポリシー'],
     ['/legal/', '特定商取引法に基づく表記'],
     ['/contact/', 'お問い合わせ']
-  ];
+  ]);
 
   /* ---------- 予定の種別と色（どの画面でも同じ色を使う） ----------
      並びは、仕事の流れの順（企画 → ロケハン → 撮影 → 編集 → 確認 → 納品 → 投稿・公開 → レポート）。そのあとに、流れに入らないもの。
@@ -1357,6 +1359,7 @@
           el('label', { class: 'notify-toggle' }, [cb, el('span', { text: '依頼・返事・提案・メッセージが届いたら、メールで知らせる' })]),
           el('span', { class: 'small muted', text: '例：「〇〇さんから依頼が届きました」「募集に提案が届きました」。メッセージは同じ相手から30分に1通までです。切り替えるとすぐ保存されます。' })
         ]));
+        if (EM.pwa) EM.pwa.mountSettings(box);
       });
     });
   };

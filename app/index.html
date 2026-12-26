@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self' https://www.googletagmanager.com https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://img.youtube.com https://i.ytimg.com https://i.vimeocdn.com https://*.supabase.co https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://vimeo.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://www.google.com; frame-src https://www.youtube.com https://player.vimeo.com; upgrade-insecure-requests">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>ホーム画面に置いて、アプリのように使う — Eizo Maps</title>
+<meta name="description" content="Eizo Maps をスマホのホーム画面に追加する手順（iPhone・Android）と、依頼やメッセージの通知をオンにする方法。">
+<link rel="canonical" href="https://eizo-maps.com/app/">
+<meta name="robots" content="noindex">
+<meta property="og:site_name" content="Eizo Maps">
+<meta property="og:title" content="ホーム画面に置いて、アプリのように使う — Eizo Maps">
+<meta property="og:description" content="Eizo Maps をスマホのホーム画面に追加する手順（iPhone・Android）と、依頼やメッセージの通知をオンにする方法。">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=DM+Mono:wght@400;500&amp;family=Noto+Sans+JP:wght@300;400;500;700&amp;display=swap">
+<link rel="stylesheet" href="/assets/css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js" integrity="sha384-iLddHTLokph6Omwoyid4XKxHaWa6w41BnoEj0q5oOrzmYPpHIKt1wyjReA7s//pP" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
+<script src="/assets/js/config.js" defer></script>
+<script src="/assets/js/app.js" defer></script>
+<script src="/assets/js/pwa.js" defer></script>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png">
+<link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png?i=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Eizo Maps">
+<meta name="theme-color" content="#0a0a0f">
+<meta property="og:image" content="https://eizo-maps.com/assets/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://eizo-maps.com/assets/img/og.png">
+</head>
+<body>
+<main class="section" id="appPage">
+  <div class="wrap doc app-doc">
+    <p class="eyebrow">Home screen</p>
+    <h1>ホーム画面に置いて、<br class="app-br">アプリのように使う</h1>
+    <p>Eizo Maps は、スマホのホーム画面に置くと、アプリのように1回押すだけで開けます。App Store や Google Play で探す必要はなく、無料です。</p>
+    <div class="notice notice--ok" id="appDone" hidden>いま、ホーム画面のアイコンから開いています。追加はできています。</div>
+    <div class="notice notice--error" id="appInApp" hidden>LINE や Instagram などのアプリの中で開いているようです。この画面からは追加できません。右上や右下のメニューから「ブラウザで開く」を選び、Safari（Android は Chrome）で開き直してください。</div>
+
+    <h2 id="steps">1. ホーム画面に追加する</h2>
+    <div class="app-tabs" role="group" aria-label="使っている機械">
+      <button type="button" data-os-tab="ios" aria-pressed="false">iPhone・iPad</button>
+      <button type="button" data-os-tab="android" aria-pressed="false">Android</button>
+      <button type="button" data-os-tab="pc" aria-pressed="false">パソコン</button>
+    </div>
+    <p data-app-install hidden><button class="btn btn--primary" type="button" data-app-install hidden>ホーム画面に追加する</button><br><span class="small muted">このボタンで追加できないときは、下の手順で追加してください。</span></p>
+
+    <div data-os="ios">
+      <ol class="app-steps app-steps--big">
+        <li><b>Safari で eizo-maps.com を開く</b><span>どのページからでも大丈夫です。</span></li>
+        <li><b>画面の下の <span class="ios-dots" aria-hidden="true">…</span> を押し、<svg class="ios-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9H6v12h12V9h-2M12 15V3M8.5 6.5 12 3l3.5 3.5"/></svg>「共有」を選ぶ</b><span><span class="ios-dots" aria-hidden="true">…</span> がないときは、画面の下（iPad は上）にある <svg class="ios-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9H6v12h12V9h-2M12 15V3M8.5 6.5 12 3l3.5 3.5"/></svg> をそのまま押します。</span></li>
+        <li><b>下へめくって、<svg class="ios-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/></svg>「ホーム画面に追加」を押す</b><span>見つからないときは、いちばん下の「アクションを編集」から足せます。</span></li>
+        <li><b>「ウェブアプリとして開く」がオンなのを確かめて、右上の「追加」</b><span>このスイッチが出ない機種は、そのまま「追加」で大丈夫です。</span></li>
+        <li><b>ホーム画面にできたアイコンから開く</b><span>はじめてのときは、もう一度ログインが必要なことがあります。</span></li>
+      </ol>
+    </div>
+    <div data-os="android" hidden>
+      <ol class="app-steps app-steps--big">
+        <li><b>Chrome で eizo-maps.com を開く</b><span>どのページからでも大丈夫です。</span></li>
+        <li><b>右上の <span class="ios-dots" aria-hidden="true">⋮</span> を押す</b></li>
+        <li><b>「インストールしてショートカットを作成」→「インストール」</b><span>少し前の Chrome では「ホーム画面に追加」と出ます。</span></li>
+        <li><b>できたアイコンから開く</b><span>ホーム画面に見当たらないときは、アプリの一覧の中にあります。</span></li>
+      </ol>
+    </div>
+    <div data-os="pc" hidden>
+      <ol class="app-steps app-steps--big">
+        <li><b>スマホで使うとき</b><span>スマホで eizo-maps.com を開いて、上の「iPhone・iPad」「Android」の手順で追加してください。</span></li>
+        <li><b>パソコンでもアプリのように使うとき（Chrome・Edge）</b><span>アドレスの欄の右はしに出る、画面に矢印のマークを押すと、1つの窓として開けます。</span></li>
+      </ol>
+    </div>
+
+    <h2 id="notify">2. 通知をオンにする</h2>
+    <p>依頼・返事・メッセージが届いたら、スマホの画面でお知らせします。メールのお知らせとは別に選べます。</p>
+    <div class="card app-setcard" id="appSettings"></div>
+
+    <h2 id="use">3. おすすめの使い方</h2>
+    <div class="grid grid--2 app-use">
+      <div class="card">
+        <h3>つくる人（クリエイター）</h3>
+        <ul>
+          <li>移動中に、届いた依頼へ<a class="app-link" href="/projects/">返事をする</a></li>
+          <li>撮影の朝に、<a class="app-link" href="/schedule/">その日の予定</a>を確かめる</li>
+          <li>打ち合わせの場で、<a class="app-link" href="/mypage/stock.html">相手に合わせた作品</a>を見せる</li>
+        </ul>
+      </div>
+      <div class="card app-use--client">
+        <h3>依頼する人（クライアント）</h3>
+        <ul>
+          <li>届いた返事や見積もりを、<a class="app-link" href="/projects/">すぐに確かめる</a></li>
+          <li>思いついたときに、<a class="app-link" href="/estimate/quick/">予算の目安</a>を出してみる</li>
+          <li>相手が決まっていなければ、<a class="app-link" href="/jobs/new.html">募集を出す</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <h2 id="trouble">うまくいかないとき</h2>
+    <details class="faq" id="icon">
+      <summary>アイコンが古いまま・文字だけになっている（iPhone）</summary>
+      <p>iPhone は、追加したときのアイコンをずっと使います。こちらでアイコンを新しくしても、自動では変わりません。次の順に入れ直してください。</p>
+      <ol>
+        <li>いまのアイコンを長く押して「ブックマークを削除」または「Appを削除」を選ぶ</li>
+        <li>Safari で eizo-maps.com を開き、上の手順でもう一度追加する</li>
+        <li>新しいアイコンから開き、ログインして、通知をオンにする</li>
+      </ol>
+      <p>プロフィール・作品・メッセージは Eizo Maps に保存されているので、消えません。Android は、しばらく使っていると自動で新しくなります。</p>
+    </details>
+    <details class="faq">
+      <summary>通知が来ない</summary>
+      <ul>
+        <li>上の「2. 通知をオンにする」にチェックが入っているか見て、「ためしに1通送る」を押してください。</li>
+        <li>iPhone・iPad は、ホーム画面のアイコンから開いているときだけ使えます（iOS 16.4 より新しいもの）。</li>
+        <li>端末の「設定」→「通知」で、Eizo Maps が許可されているか見てください。おやすみモードなどの「集中モード」中は出ません。</li>
+      </ul>
+    </details>
+    <details class="faq">
+      <summary>やめるとき・消すとき</summary>
+      <p>通知だけ止めるときは、上のチェックを外してください。アイコンを長く押して削除しても、Eizo Maps のアカウントは消えません。ブラウザから今までどおり使えます。</p>
+    </details>
+  </div>
+</main>
+</body>
+</html>

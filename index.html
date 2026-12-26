@@ -19,12 +19,16 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js" integrity="sha384-iLddHTLokph6Omwoyid4XKxHaWa6w41BnoEj0q5oOrzmYPpHIKt1wyjReA7s//pP" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
 <script src="/assets/js/config.js" defer></script>
 <script src="/assets/js/app.js" defer></script>
+<script src="/assets/js/pwa.js" defer></script>
 <script src="/assets/js/jobs.js" defer></script>
 <script src="/assets/js/page-jobs.js" defer></script>
 <script src="/assets/js/page-home.js" defer></script>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png">
-<link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png?i=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Eizo Maps">
+<meta name="theme-color" content="#0a0a0f">
 <meta property="og:image" content="https://eizo-maps.com/assets/img/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -154,6 +158,48 @@
         </div>
       </div>
       <p class="small muted home-help">使い方がわからないときは <a href="/help/">使い方・ヘルプ</a> へ。</p>
+    </div>
+  </section>
+
+  <!-- ホーム画面に置いて、アプリのように使う（2026-12-27 翠くん）。出す・出さないは pwa.js が決める -->
+  <section class="section section--tight app-guide" id="appGuide" hidden>
+    <div class="wrap">
+      <div class="app-card">
+        <div class="app-mock" aria-hidden="true">
+          <div class="app-mock__note"><img src="/assets/img/icon-192.png?i=1" alt="" width="26" height="26"><p><b>依頼が届きました</b><span>開いて、内容の確認と返事をしてください。</span></p></div>
+          <div class="app-mock__grid"><i></i><i></i><i></i><i></i><i></i><i></i><span class="app-mock__app"><img src="/assets/img/icon-192.png?i=1" alt="" width="46" height="46"><b>Eizo Maps</b></span><i></i></div>
+        </div>
+        <div class="app-card__body" id="appGuideSteps">
+          <p class="eyebrow app-eyebrow">Home screen</p>
+          <h2>ホーム画面に置くと、<br class="app-br">アプリのように使えます</h2>
+          <p class="small app-lead">アイコンを押すだけで開けて、依頼やメッセージが届いたら、スマホの画面に通知が出ます。お金はかかりません。</p>
+          <div class="app-tabs" role="group" aria-label="スマホの種類">
+            <button type="button" data-os-tab="ios" aria-pressed="true">iPhone・iPad</button>
+            <button type="button" data-os-tab="android" aria-pressed="false">Android</button>
+          </div>
+          <ol class="app-steps" data-os="ios">
+            <li><b>Safari で、このページを開く</b></li>
+            <li><b>画面の下の <span class="ios-dots" aria-hidden="true">…</span> を押して <svg class="ios-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9H6v12h12V9h-2M12 15V3M8.5 6.5 12 3l3.5 3.5"/></svg>「共有」</b><span><span class="ios-dots" aria-hidden="true">…</span> がないときは、<svg class="ios-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 9H6v12h12V9h-2M12 15V3M8.5 6.5 12 3l3.5 3.5"/></svg> をそのまま押します。</span></li>
+            <li><b><svg class="ios-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/></svg>「ホーム画面に追加」→「追加」</b><span>見当たらないときは、下へめくると出てきます。</span></li>
+          </ol>
+          <ol class="app-steps" data-os="android" hidden>
+            <li><b>Chrome で、このページを開く</b></li>
+            <li><b>右上の <span class="ios-dots" aria-hidden="true">⋮</span> を押して「インストールしてショートカットを作成」</b><span>少し前の Chrome では「ホーム画面に追加」と出ます。</span></li>
+            <li><b>「インストール」を押す</b></li>
+          </ol>
+          <div class="app-actions">
+            <button class="btn btn--primary" type="button" data-app-install hidden>ホーム画面に追加する</button>
+            <a class="btn" href="/app/" data-cta="home_app_guide">くわしい手順と通知の設定</a>
+            <button class="btn btn--ghost" type="button" id="appGuideLater">いまはしない</button>
+          </div>
+        </div>
+        <div class="app-card__body" id="appGuidePush" hidden>
+          <p class="eyebrow app-eyebrow">Notifications</p>
+          <h2>次は、通知をオンにしましょう</h2>
+          <p class="small app-lead">依頼やメッセージが届いたら、スマホの画面でお知らせします。相手の名前や金額は出ません。</p>
+          <div class="app-actions"><a class="btn btn--primary" href="/app/#notify">通知をオンにする</a></div>
+        </div>
+      </div>
     </div>
   </section>
 

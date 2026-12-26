@@ -1,7 +1,7 @@
 // =====================================================================
-//  Eizo Maps / Edge Function: notify（メールのお知らせを送る）
+//  Eizo Maps / Edge Function: notify（メールのお知らせと、スマホの通知を送る）
 //  ---------------------------------------------------------------
-//  5分ごとにデータベースの予約実行から呼ばれる（x-cron-key = app_internal 'notify_cron'）。
+//  送るものがあるとき、1分ごとにデータベースの予約実行から呼ばれる（x-cron-key = app_internal 'notify_cron'）。
 //  notify_queue のまだ送っていないものを取り、さくらのメールで「文字だけの版＋HTML」で送る。
 //  2026-11-15 翠くん：依頼・返事・提案・メッセージが届いたら、相手にメールで知らせる
 //
@@ -13,6 +13,7 @@
 // =====================================================================
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.116.0';
 import nodemailer from 'npm:nodemailer@6.9.16';
+import { makeVapid, pushText, sendPush, type Vapid } from './push.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -51,6 +52,36 @@ export function render(subject: string, body: string, link: string) {
   return { subject, text, html };
 }
 
+// スマホの通知（2026-12-27）。メールより先に送る。ここで失敗しても、メールは止めない
+// deno-lint-ignore no-explicit-any
+async function vapidKey(db: any): Promise<Vapid> {
+  const read = () => db.from('app_internal').select('value').eq('key', 'vapid').maybeSingle();
+  let { data, error } = await read();
+  if (error) throw new Error(error.message);
+  if (!data) {
+    // 最初の1回だけ鍵を作る。同時に動いても、先に入ったほうを使う
+    await db.from('app_internal').upsert({ key: 'vapid', value: JSON.stringify(await makeVapid()) }, { onConflict: 'key', ignoreDuplicates: true });
+    ({ data, error } = await read());
+    if (error || !data) throw new Error('通知の鍵を用意できませんでした');
+  }
+  return JSON.parse(data.value) as Vapid;
+}
+// deno-lint-ignore no-explicit-any
+export async function sendPushes(db: any, f: typeof fetch = fetch) {
+  const n = { ok: 0, gone: 0, fail: 0 };
+  const key = await vapidKey(db);
+  const take = await db.rpc('push_take', { p_limit: 100 });
+  if (take.error) throw new Error(take.error.message);
+  await Promise.all((take.data ?? []).map(async (r: { sub_id: string; endpoint: string; p256dh: string; auth: string; kind: string; subject: string | null; body: string | null; link: string }) => {
+    let res: 'ok' | 'gone' | 'fail' = 'fail';
+    try { res = await sendPush(r, JSON.stringify(pushText(r)), key, r.kind !== 'tip', f); }
+    catch (e) { console.error('push: 送信に失敗', r.kind, String((e as Error)?.name ?? 'Error')); }
+    n[res]++;
+    await db.rpc('push_result', { p_sub: r.sub_id, p_result: res });
+  }));
+  return n;
+}
+
 if (import.meta.main) {
   Deno.serve(async (req) => {
     if (req.method !== 'POST') return json({ error: 'POST だけです' }, 405);
@@ -60,15 +91,15 @@ if (import.meta.main) {
     const given = req.headers.get('x-cron-key') ?? '';
     const { data: row } = await db.from('app_internal').select('value').eq('key', 'notify_cron').maybeSingle();
     if (!row?.value || given.length < 32 || given !== row.value) return json({ error: '許可されていません' }, 403);
+    let push = null;
+    try { push = await sendPushes(db); } catch (e) { console.error('push:', String((e as Error)?.message ?? e).slice(0, 200)); }
+
     if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS) return json({ error: 'メールの設定が足りません' }, 500);
 
     const take = await db.rpc('notify_take', { p_limit: 50 });
     if (take.error) return json({ error: take.error.message }, 500);
     const rows = (take.data ?? []) as { id: string; user_id: string; kind: string; subject: string; body: string; link: string }[];
-    if (!rows.length) {
-      if (new Date().getUTCMinutes() < 5 && new Date().getUTCHours() === 18) await db.rpc('notify_cleanup');
-      return json({ ok: true, sent: 0 });
-    }
+    if (!rows.length) return json({ ok: true, sent: 0, push });
 
     const tr = nodemailer.createTransport({ host: SMTP_HOST, port: SMTP_PORT, secure: SMTP_PORT === 465, auth: { user: SMTP_USER, pass: SMTP_PASS } });
     const emails: Record<string, string | null> = {};
@@ -83,7 +114,7 @@ if (import.meta.main) {
           emails[r.user_id] = ok ? user!.email! : null;
         }
         const to = emails[r.user_id];
-        if (!to) { await db.rpc('notify_done', { p_id: r.id }); skipped++; continue;   // 退会・未確認などは送らずに済みにする }
+        if (!to) { await db.rpc('notify_done', { p_id: r.id }); skipped++; continue; }   // 退会・未確認などは送らずに済みにする
         const m = render(r.subject, r.body, r.link);
         await tr.sendMail({ from: MAIL_FROM, to, subject: m.subject, text: m.text, html: m.html });
         await db.rpc('notify_done', { p_id: r.id });
@@ -95,7 +126,7 @@ if (import.meta.main) {
         await db.rpc('notify_done', { p_id: r.id, p_error: msg });
       }
     }
-    console.log('notify:', JSON.stringify({ sent, skipped, failed }));
-    return json({ ok: true, sent, skipped, failed });
+    console.log('notify:', JSON.stringify({ sent, skipped, failed, push }));
+    return json({ ok: true, sent, skipped, failed, push });
   });
 }

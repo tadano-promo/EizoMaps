@@ -81,6 +81,8 @@ jobs:
           v="${GITHUB_SHA::8}"
           find . -name '*.html' -not -path './.git/*' -print0 \
             | xargs -0 sed -i -E "s#((src|href)=\"/assets/(js|css)/[^\"?]+\.(js|css))(\?v=[^\"]*)?\"#\1?v=${v}\"#g"
+          # ホーム画面のアプリ型が「新しい版があります」と知らせるための番号（pwa.js が読む）
+          printf '{"v":"%s"}' "$v" > version.json
           grep -rhoE '/assets/js/app\.js\?v=[^"]+' --include=*.html . | head -1
 
       - uses: actions/configure-pages@v5
