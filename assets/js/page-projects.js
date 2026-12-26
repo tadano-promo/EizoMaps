@@ -62,7 +62,7 @@
           el('div', { class: 'pj-row' }, [
             el('div', null, [
               el('p', { class: 'pf-title', text: p.title }),
-              el('p', { class: 'small muted', text: [who, p.kind, EM.budgetLabel(p.budget_amount)].filter(Boolean).join(' / ') })
+              el('p', { class: 'small muted', text: [who, p.kind, EM.dealMoney(p), EM.dealDue(p) ? '納期 ' + EM.mdw(EM.dealDue(p)) : ''].filter(Boolean).join(' / ') })
             ]),
             el('div', { class: 'row' }, [
               EM.statusBadge(p.status)
@@ -341,8 +341,8 @@
         el('div', { class: 'flow-table__row flow-table__head' }, [el('span'), el('span', { text: '依頼したときの希望' }), el('span', { text: 'クリエイターの条件' })]),
         el('div', { class: 'flow-table__row' }, [
           el('span', { class: 'flow-table__k', text: '金額' }),
-          el('span', { text: p.budget_amount != null ? Number(p.budget_amount).toLocaleString('ja-JP') + '円' : '未定' }),
-          el('span', null, [el('strong', { class: 'flow-amt', text: p.terms_amount != null ? Number(p.terms_amount).toLocaleString('ja-JP') + '円' : '相談' }), p.terms_amount != null ? el('span', { class: 'small muted', text: '（税込）' }) : null, ' ', p.terms_amount != null ? cmp(p.budget_amount != null, p.terms_amount, p.budget_amount === p.terms_amount) : null])
+          el('span', { text: EM.budgetLabel(p.budget_amount) }),
+          el('span', null, [el('strong', { class: 'flow-amt', text: p.terms_amount != null ? Number(p.terms_amount).toLocaleString('ja-JP') + '円' : '相談' }), p.terms_amount != null ? el('span', { class: 'small muted', text: '（税込）' }) : null, ' ', p.terms_amount != null && !EM.isBudgetRange(p.budget_amount) ? cmp(p.budget_amount != null, p.terms_amount, p.budget_amount === p.terms_amount) : null])
         ]),
         el('div', { class: 'flow-table__row' }, [
           el('span', { class: 'flow-table__k', text: '納期' }),
@@ -397,12 +397,24 @@
           el('p', { text: t2 })
         ]);
       }
+      // 途中キャンセルの申請が出ているあいだは、それが先（2026-12-23）
+      var creq = p.status === 'in_progress' ? cancelReqs.filter(function (q) { return q.status === 'open'; })[0] : null;
+      if (creq) {
+        var asked = creq.requester_role === role;
+        return el('div', { class: 'flow-next ' + (asked ? 'is-wait' : 'is-mine') }, [
+          el('p', { class: 'flow-next__who', text: asked ? '相手の番です（待つだけでOK）' : 'あなたの番です' }),
+          el('p', null, [document.createTextNode(asked
+            ? '途中キャンセルを申請中です。相手の返事を待っています。'
+            : '相手から、途中キャンセルの申請が届いています。3日のうちに「同意する」か「同意しない」を選んでください。返事がないと、相手だけで取り消せるようになります。'),
+            document.createTextNode(' '), el('a', { href: '#cancelBox', text: '申請の中身を見る' })])
+        ]);
+      }
       switch (p.status) {
         case 'offered':
           mine = !c;
           text = c ? 'クリエイターの返事を待っています。返事（金額と納期）が届くと、メールでお知らせします。あなたが押すボタンは、まだありません。'
-                   : (p.budget_amount == null
-                       ? '依頼が届いています。予算が「未定」なので、下の欄に金額と納期を入れて「この条件を送る」で返事をしてください。'
+                   : (noExactBudget(p)
+                       ? '依頼が届いています。下の欄に金額と納期を入れて「この条件を送る」で返事をしてください。'
                        : '依頼が届いています。下の「この内容で受ける」「条件を提案する」「お断りする」から返事をしてください。');
           break;
         case 'proposed':
@@ -814,10 +826,10 @@
       }
       // クリエイター：返事をする前に、始めるときの決まりを見せる（クライアントさんはこれに同意して始める）
       wrap.appendChild(EM.dealRulesBox({ title: 'この案件の決まり', lead: 'クライアントさんは、この決まりに同意してから「この条件で始める」を押します。納期に余裕がない依頼は、条件を出す前にメッセージで確かめておくと安心です。', compact: true }));
-      var noBudget = p.budget_amount == null;
+      var noBudget = noExactBudget(p);
       if (p.status === 'offered') {
         wrap.appendChild(el('p', { class: 'small muted', text: noBudget
-          ? 'この依頼は予算が「未定」です。「条件を提案する」から、金額と納期を入れて返事をしてください。'
+          ? 'この依頼の予算は「' + EM.budgetLabel(p.budget_amount) + '」です。金額と納期を入れて返事をしてください。'
           : '「この内容で受ける」は、依頼したときの予算（' + yen(p.budget_amount) + '）と希望納期（' + (p.due_on ? EM.mdw(p.due_on) : '未定') + '）のまま受けます。変えたいときは「条件を提案する」へ。' }));
       }
       var form = respondForm(p);
@@ -832,8 +844,10 @@
       wrap.appendChild(decline);
       if (noBudget && p.status === 'offered') form.hidden = false;
     }
+    // 予算が「未定」か「〜10万円」のような幅のときは、そのまま受けられない（金額が1つに決まらないため。2026-12-23）
+    function noExactBudget(p) { return p.budget_amount == null || EM.isBudgetRange(p.budget_amount); }
     function respondForm(p) {
-      var amt = el('input', { type: 'number', min: '0', step: '1000', inputmode: 'numeric', placeholder: '例：120000', value: p.terms_amount != null ? String(p.terms_amount) : (p.budget_amount != null ? String(p.budget_amount) : '') });
+      var amt = el('input', { type: 'number', min: '0', step: '1000', inputmode: 'numeric', placeholder: '例：120000', value: p.terms_amount != null ? String(p.terms_amount) : (noExactBudget(p) ? '' : String(p.budget_amount)) });
       var due = el('input', { type: 'date', min: EM.today(), value: p.terms_due_on || p.due_on || '' });
       var note = el('textarea', { rows: '4', maxlength: '1000', placeholder: '例：縦型15秒×3本。撮影は半日、修正2回まで。' });
       if (p.terms_note) note.value = p.terms_note;
@@ -887,7 +901,7 @@
       sb.rpc('project_respond', { p_project: p.id, p_action: action, p_amount: amount === undefined ? null : amount, p_due: due || null, p_note: note || null })
         .then(function (r) {
           busy = false;
-          if (r.error) { EM.notice(msg, EM.errorText(r.error), 'error'); return; }
+          if (r.error) { var why = EM.errorText(r.error); loadDetail().then(function () { EM.notice(msg, why, 'error'); }); return; }
           EM.toast(action === 'decline' ? 'お断りを送りました' : '返事を送りました');
           EM.track('project_reply', { reply_type: action });
           loadDetail();
@@ -908,7 +922,7 @@
     }
 
     function changeStatus(p, next, label) {
-      if (!confirm('この案件を「' + label.replace(/する$/, '') + '」ますか？\n記録は取り消せません。')) return;
+      if (!confirm((next === 'cancelled' ? 'この案件をキャンセルしますか？' : 'この案件を' + label.replace(/する$/, 'しますか？')) + '\n記録は取り消せません。')) return;
       sb.from('projects').update({ status: next }).eq('id', p.id).then(function (r) {
         if (r.error) { EM.notice(msg, EM.errorText(r.error), 'error'); return; }
         EM.toast('ステータスを更新しました');

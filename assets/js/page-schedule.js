@@ -355,6 +355,7 @@
           '--bar': kindColor(e.kind)
         },
         title: e.title + (e.location ? ' / ' + e.location : ''),
+        'data-ev': e.id,
         onclick: function () { mine ? openEdit(e) : openView(e); }
       }, [
         el('span', { class: 'vcal__bar-kind', text: EM.kindName(e) }),
@@ -467,9 +468,11 @@
         sel.appendChild(el('optgroup', { label: '自分で作った案件' },
           sprojects.map(function (p) { return el('option', { value: 'sp:' + p.id, text: p.name }); })));
       }
-      if (projects.length) {
+      // お断り・キャンセルになった案件は選べないようにする（編集中の予定に付いているものは残す。2026-12-23）
+      var open = projects.filter(function (p) { return ['declined', 'cancelled'].indexOf(p.status) === -1 || events.some(function (e) { return e.project_id === p.id; }); });
+      if (open.length) {
         sel.appendChild(el('optgroup', { label: 'Eizo Maps の依頼の案件' },
-          projects.map(function (p) { return el('option', { value: 'rq:' + p.id, text: p.title }); })));
+          open.map(function (p) { return el('option', { value: 'rq:' + p.id, text: p.title }); })));
       }
       sel.appendChild(el('option', { value: 'new', text: '＋ 新しい案件を作る' }));
     }
@@ -497,6 +500,11 @@
     function plusHour(t) { var p = t.split(':'), m = Math.min(+p[0] * 60 + +p[1] + 60, 23 * 60 + 59); return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
     function syncDateTime(fromStartTime) {
       var s = EM.$('#evStart'), e = EM.$('#evEnd'), st = EM.$('#evStartTime'), et = EM.$('#evEndTime');
+      // 夜から翌朝まで（例：22:00〜2:00）と入れたら、終了日を次の日に進める（前は 23:00 に直ってしまっていた。2026-12-23）
+      if (fromStartTime !== true && s.value && e.value === s.value && st.value >= '12:00' && et.value && et.value < st.value && et.value <= '12:00') {
+        e.value = addDaysYmd(s.value, 1);
+        EM.toast('夜をまたぐ予定なので、終了日を次の日にしました');
+      }
       e.min = s.value || '';
       if (s.value && (!e.value || e.value < s.value)) e.value = s.value;
       var sameDay = s.value && e.value === s.value;
@@ -570,6 +578,7 @@
       EM.$('#evReminderRow').hidden = !(gcal && gcal.connected && gcal.sync_push);
     }
     function openNew() {
+      fillProjectSelect();
       freshSync();
       EM.$('#eventFormTitle').textContent = '予定を追加';
       EM.$('#evId').value = '';
@@ -602,6 +611,7 @@
     }
 
     function openEdit(e) {
+      fillProjectSelect();   // この予定に付いている案件が選択肢に必ずあるように
       freshSync();
       EM.$('#eventFormTitle').textContent = '予定を編集';
       EM.$('#evId').value = e.id;
@@ -645,7 +655,9 @@
     }
     function closeForm() { EM.$('#eventForm').hidden = true; importRef = null; EM.notice(msg, ''); }
 
+    var saving = false;   // 保存ボタンの2回押しよけ（2026-12-23）
     function save() {
+      if (saving) return;
       var kindV = EM.$('#evKind').value;
       var kindLbl = kindV === 'other' ? EM.$('#evKindLabel').value.trim() : '';
       // 件名は任意。空なら、種別の名前をそのまま件名にする（「何を入れたらいいか分からない」をなくす）
@@ -685,7 +697,7 @@
       };
 
       var id = EM.$('#evId').value;
-      var btn = EM.$('#evSaveBtn'); btn.setAttribute('aria-busy', 'true');
+      var btn = EM.$('#evSaveBtn'); btn.setAttribute('aria-busy', 'true'); saving = true;
       // 「新しい案件を作る」を選んだときは、先に案件を作ってから予定を保存する
       var preFn = function () { return pv === 'new'
         ? sb.from('schedule_projects').insert({ name: newName, starts_on: EM.$('#evProjStart').value || null,
@@ -698,9 +710,9 @@
         : Promise.resolve(); };
       // 予定かぶりの注意（2026-11-15 翠くん：シタクラさん対策）。同じ日・同じ時間に、ほかの予定があれば確かめる
       checkOverlap(row, id).then(function (ok) {
-        if (!ok) { btn.removeAttribute('aria-busy'); return; }
+        if (!ok) { btn.removeAttribute('aria-busy'); saving = false; return; }
         return go();
-      });
+      }).catch(function (err) { btn.removeAttribute('aria-busy'); saving = false; EM.notice(msg, EM.errorText(err), 'error'); });
       // 新しく作るとき：繰り返しと「◯日後」の予定を、1回ずつの予定としてまとめて用意する
       var extraCount = 0;
       function buildRows() {
@@ -765,9 +777,24 @@
         closeForm();
         EM.toast(wasImport ? '取り込みました（Google のもとの予定とつながっています）' : (extraCount ? '保存しました（ぜんぶで' + (extraCount + 1) + '件の予定を入れました）' : '保存しました'));
         quietSync();
-        return load();
+        cursor = parseYmd(row.starts_on);   // 入れた予定の月を開く
+        return load().then(function () { showSaved(row); });
       }).catch(function (err) { EM.notice(msg, EM.errorText(err), 'error'); })
-        .then(function () { btn.removeAttribute('aria-busy'); }); }
+        .then(function () { btn.removeAttribute('aria-busy'); saving = false; }); }
+    }
+
+    // 保存した予定が見える所まで動かして、少しのあいだ光らせる。
+    // 案件が多いと「個人の予定」の列が画面の右に隠れ、入っていないと思って2回入れてしまうため（2026-12-23）
+    function showSaved(row) {
+      if (row.ends_on < ymd(new Date()) && !showPast) { showPast = true; render(); }
+      var hit = events.filter(function (e) { return e.title === row.title && e.starts_on === row.starts_on && e.owner_user_id === me.id; }).pop();
+      var node = hit && document.querySelector('[data-ev="' + hit.id + '"]');
+      if (!node) return;
+      var sc = EM.$('.vcal-scroll'), col = node.closest('.vcal__col');
+      if (sc && col) sc.scrollLeft = Math.max(0, col.offsetLeft - 58);
+      node.scrollIntoView({ block: 'center', inline: 'nearest' });
+      node.classList.add('is-new');
+      setTimeout(function () { node.classList.remove('is-new'); }, 4000);
     }
 
     function hm(t) { return t ? String(t).slice(0, 5) : ''; }

@@ -50,7 +50,7 @@
           .eq('owner_user_id', me.id).lte('starts_on', t).gte('ends_on', from)
           .order('starts_on').limit(2000),
         sb.from('schedule_projects').select('id,name,starts_on,ends_on,ongoing').limit(500),
-        sb.from('projects').select('id,title,status,due_on').limit(300)
+        sb.from('projects').select('id,title,status,due_on,' + EM.DEAL_COLS).limit(300)
       ]).then(function (r) {
         if (r[0].error) throw r[0].error;
         var evs = r[0].data || [];
@@ -81,9 +81,10 @@
         // 依頼の案件の納期（予定が無くても ◆ だけ出す）
         Object.keys(rq).forEach(function (id) {
           var p = rq[id];
-          if (!p.due_on || p.due_on < from || p.due_on > t) return;
-          if (p.status === 'cancelled') return;
-          grp('rq:' + id, p.title, '/projects/?id=' + encodeURIComponent(id), 'rq').due.push(p.due_on);
+          var due = EM.dealDue(p);   // 話し合って決まった納期（2026-12-23）
+          if (!due || due < from || due > t) return;
+          if (p.status === 'cancelled' || p.status === 'declined') return;
+          grp('rq:' + id, p.title, '/projects/?id=' + encodeURIComponent(id), 'rq').due.push(due);
         });
         groups = Object.keys(map).map(function (k) {
           var g = map[k], s = null, e = null;
@@ -94,7 +95,8 @@
           if (g.ongoing) e = t; else if (g.pEnd && (!e || g.pEnd > e)) e = g.pEnd;
           if (!s) s = from; if (!e) e = s;
           g.start = s; g.end = e;
-          g.done = !g.ongoing && e < EM.today();
+          var rqp = k.indexOf('rq:') === 0 ? rq[k.slice(3)] : null;
+          g.done = (!g.ongoing && e < EM.today()) || !!(rqp && ['paid', 'closed', 'cancelled', 'declined'].indexOf(rqp.status) !== -1);
           return g;
         }).sort(function (a, b) {
           if (a.kind === 'none') return 1;

@@ -441,10 +441,19 @@ async function syncUser(db: any, link: any, userId: string): Promise<SyncResult>
         let res: Response | null = null;
         let targetAcct: string | null = pushAcct;
         let target = writeCal;
-        const create = async () => {
+        // 同じ予定を2つ作らないための決まった番号（2026-12-23）。保存のすぐあとの同期と、15分ごとの同期が重なると、
+        // どちらも「まだ書いていない」と見て2回作っていた。番号を予定ごとに固定すると、2回目は Google が 409 で断る
+        const fixedId = 'em' + String(e.id).replace(/-/g, '');
+        const create = async (withId = false) => {
           targetAcct = pushAcct; target = writeCal;
-          const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(writeCal)}/events`,
-            { method: 'POST', headers: pushHead, body: JSON.stringify(body) });
+          const base = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(writeCal)}/events`;
+          let r = await fetch(base, { method: 'POST', headers: pushHead, body: JSON.stringify(withId ? { ...body, id: fixedId } : body) });
+          if (withId && r.status === 409) {
+            // もう作ってある（同時に動いた同期が作った／前に消したものが残っている）。その1件を今の中身に直す
+            r = await fetch(`${base}/${fixedId}`, { method: 'PATCH', headers: pushHead, body: JSON.stringify({ ...body, status: 'confirmed' }) });
+            if (r.ok) { result.updated++; return r; }
+            r = await fetch(base, { method: 'POST', headers: pushHead, body: JSON.stringify(body) });
+          }
           if (r.ok) result.pushed++;
           return r;
         };
@@ -465,7 +474,7 @@ async function syncUser(db: any, link: any, userId: string): Promise<SyncResult>
             res = await create();   // 書いたアカウントが外れていたら、今の書き出し先に作り直す
           }
         } else {
-          res = await create();
+          res = await create(true);
         }
         if (res && res.ok) {
           const g = await res.json();

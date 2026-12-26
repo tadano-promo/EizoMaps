@@ -91,7 +91,11 @@
           if (pc) pc.hidden = true; if (pl) pl.hidden = false;
           WIDGETS = CLIENT_WIDGETS; loadClient(u);
         }
-        else loadCreator(u);
+        else {
+          // 登録済みのクリエイターには、登録をすすめる「3つの軸」は出さない（2026-12-17）
+          var pcr = EM.$('#pitchCreator'); if (pcr) pcr.hidden = true;
+          loadCreator(u);
+        }
       });
     }
 
@@ -121,10 +125,10 @@
         cdata.genres = r[5] || [];
         var cid = r[1].data || null;
         if (!cid) return null;
-        return sb.from('projects').select('id,title,kind,status,due_on,updated_at,creators(display_name)')
+        return sb.from('projects').select('id,title,kind,status,due_on,updated_at,' + EM.DEAL_COLS + ',creators(display_name)')
           .eq('client_id', cid).order('updated_at', { ascending: false }).limit(100);
       }).then(function (pr) {
-        cdata.projects = (pr && !pr.error && pr.data) || [];
+        cdata.projects = ((pr && !pr.error && pr.data) || []).map(dealDueOn);
         return EM.projectFlags(cdata.projects.map(function (p) { return p.id; }));
       }).then(function (m) {
         cdata.flags = m || {};
@@ -177,9 +181,9 @@
         sb.from('schedule_events').select('id,kind,title,starts_on,ends_on,start_time,end_time,project_id,sched_project_id')
           .eq('owner_user_id', u.id).gte('ends_on', EM.addDays(t, -7)).lte('starts_on', EM.addDays(t, 120))
           .order('starts_on').order('start_time', { nullsFirst: true }).limit(500),
-        sb.from('projects').select('id,title,status,due_on')
+        sb.from('projects').select('id,title,status,due_on,' + EM.DEAL_COLS)
           .in('status', ['offered', 'proposed', 'in_progress', 'delivered'])
-          .order('due_on', { ascending: true, nullsFirst: false }).limit(20),
+          .order('due_on', { ascending: true, nullsFirst: false }).limit(100),
         sb.from('user_home').select('widgets,todos,weather_pref,updated_at').maybeSingle(),
         // 自分で作った案件（スケジュールの案件）。2026-11-29 翠くん：「動いている案件」にも出す・予定に案件名を並べる
         sb.from('schedule_projects').select('id,name,starts_on,ends_on,ongoing').eq('owner_user_id', u.id).order('created_at', { ascending: false }).limit(300)
@@ -188,7 +192,7 @@
         var name = (creator && creator.display_name) || '';
         EM.$('#homeHello').textContent = name ? 'おかえりなさい、' + name + ' さん' : 'おかえりなさい';
         data.events = (!r[1].error && r[1].data) || [];
-        data.projects = (!r[2].error && r[2].data) || [];
+        data.projects = ((!r[2].error && r[2].data) || []).map(dealDueOn).sort(function (a, b) { return (a.due_on || '9999') < (b.due_on || '9999') ? -1 : 1; });
         data.sprojects = (r[4] && !r[4].error && r[4].data) || [];
         data.pname = {};
         data.sprojects.forEach(function (p) { data.pname['sp:' + p.id] = p.name; });
@@ -210,6 +214,9 @@
         box.appendChild(el('p', { class: 'small muted', text: '読み込めませんでした。少し時間をおいて開き直してください。' }));
       });
     }
+
+    // 納期は、話し合って決まった日を出す（依頼したときの希望のままにしない。2026-12-23）
+    function dealDueOn(p) { return Object.assign({}, p, { due_on: EM.dealDue(p) }); }
 
     function renderWidgets() {
       var box = EM.$('#homeWidgets');

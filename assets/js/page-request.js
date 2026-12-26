@@ -17,6 +17,7 @@
 
     // 選択肢を組み立てる
     EM.PREFS.forEach(function (p) { EM.$('#clientArea').appendChild(el('option', { value: p, text: p })); });
+    EM.$('#kind').appendChild(el('option', { value: '', text: '選ばない' }));   // 選ばなかった依頼が「CM」にならないように（2026-12-23）
     EM.PROJECT_KINDS.forEach(function (k) { EM.$('#kind').appendChild(el('option', { value: k, text: k })); });
     EM.BUDGETS.forEach(function (b, i) {
       EM.$('#budget').appendChild(el('option', { value: b.v === null ? '' : String(b.v), text: b.l, selected: i === 0 }));
@@ -26,7 +27,7 @@
       if (!u) return;
       user = u;
       return Promise.all([
-        sb.from('creators').select('id,display_name,headline,area_pref,avatar_url,is_published,contact_pref,contact_dm_url').eq('id', creatorId).maybeSingle(),
+        sb.from('creators').select('id,user_id,display_name,headline,area_pref,avatar_url,is_published,contact_pref,contact_dm_url').eq('id', creatorId).maybeSingle(),
         sb.from('clients').select('*').eq('user_id', u.id).maybeSingle()
       ]);
     }).then(function (res) {
@@ -36,6 +37,11 @@
 
       if (!creator || !creator.is_published) {
         EM.notice(msg, 'このクリエイターは現在依頼を受け付けていません。', 'error');
+        return;
+      }
+
+      if (creator.user_id === user.id) {
+        EM.notice(msg, '自分のページには依頼できません。', 'error');
         return;
       }
 
@@ -106,6 +112,7 @@
 
     EM.$('#requestForm').addEventListener('submit', function (e) {
       e.preventDefault();
+      if (EM.$('#submitBtn').getAttribute('aria-busy') === 'true') return;   // 送信中の2回目は受けない
       var name = EM.$('#clientName').value.trim();
       var title = EM.$('#title').value.trim();
       if (!name)  { EM.notice(msg, 'お名前を入力してください。', 'error'); return; }
