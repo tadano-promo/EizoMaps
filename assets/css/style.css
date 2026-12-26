@@ -2683,3 +2683,8 @@ body[data-mode="client"] .app-eyebrow, body[data-mode="client"] .app-set .app-li
   .header-login .nav-badge { position: absolute; top: -7px; right: -5px; margin: 0; }
 }
 @media (max-width: 370px) { .site-header .logo { font-size: 18px; } }
+/* コラムの中の広告（2026-12-27）。記事や自分たちの案内と見分けがつくように囲む */
+.col-ad { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 18px 20px; margin: 40px 0 0; font-size: 14px; }
+.col-ad__title { font-weight: 700; margin: 0 0 6px; }
+.col-ad a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.col-ad img { display: inline-block; }
