@@ -14,6 +14,9 @@
   var el = EM.el, P = {};
   EM.pwa = P;
 
+  // 案内を見せてよいか。実際の端末で確かめ終わるまで（config の APP_GUIDE が false）は、
+  // /app/ を一度開いた端末と、新しいアイコンから開いた端末（＝確かめる人）だけに出す
+  P.shown = function () { return !!EM.config.APP_GUIDE || get('em_app_try') === '1' || !!get('em_app_icon') || /[?&]app=\d/.test(location.search) || !!EM.param('appguide'); };
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 覚えられなくても動く */ } }
   function del(k) { try { localStorage.removeItem(k); } catch (e) { /* 同上 */ } }
@@ -59,7 +62,9 @@
   P.enable = function (u) {
     return Notification.requestPermission().then(function (p) {
       if (p !== 'granted') throw new Error(p === 'denied'
-        ? 'この端末で、Eizo Maps の通知が「許可しない」になっています。端末の「設定」→「通知」（Android は「設定」→「アプリ」）で Eizo Maps を選び、許可してください。'
+        ? '前に「許可しない」が選ばれているため、通知を出せません。' + (P.standalone()
+          ? '端末の「設定」→「通知」（Android は「設定」→「アプリ」）で Eizo Maps を選び、許可してください。'
+          : 'アドレスの欄の左にあるマークを押し、「通知」を「許可」に変えてから、もう一度お試しください。')
         : '通知を出すには、「許可」を押してください。');
       return navigator.serviceWorker.register('/sw.js');
     }).then(function () { return Promise.all([navigator.serviceWorker.ready, EM.sb().rpc('push_public_key')]); }).then(function (r) {
@@ -77,12 +82,14 @@
       return EM.sb().rpc('push_unregister', { p_endpoint: sub.endpoint }).then(function () { return sub.unsubscribe(); });
     }).then(function () { del('em_push'); }).catch(function () { /* 通信できないときも、ログアウトなどは止めない */ });
   };
-  // ログインし直した・別の人がログインした・1週間たった → 登録をいまの人に合わせ直す
+  // 1週間に1回、登録を新しくする
   function sync(u) {
     if (!P.pushSupported() || Notification.permission !== 'granted') return;
     P.current().then(function (sub) {
       if (!sub) return;
       var last = {}; try { last = JSON.parse(get('em_push') || '{}'); } catch (e) { last = {}; }
+      // 別の人がログインした端末では、前の人の通知を外すだけにする（いまの人が自分でオンにするまで出さない）
+      if (last.u && last.u !== u.id) return sub.unsubscribe().then(function () { del('em_push'); });
       if (last.u === u.id && last.e === sub.endpoint && Date.now() - last.t < 7 * 86400000) return;
       return register(u, sub);
     }).catch(function () { /* 次に開いたときにやり直す */ });
@@ -152,11 +159,12 @@
     EM.$$('[data-os]', root).forEach(function (n) { n.hidden = n.getAttribute('data-os') !== os; });
     EM.$$('[data-os-tab]', root).forEach(function (b) { var on = b.getAttribute('data-os-tab') === os; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
   }
+  function tabs(root) { EM.$$('[data-os-tab]', root).forEach(function (b) { b.addEventListener('click', function () { pickOs(root, b.getAttribute('data-os-tab')); }); }); }
   var LATER = 'em_app_later';
   P.paintGuide = function () {
     var g = EM.$('#appGuide');
     if (!g) return;
-    if (!EM.config.APP_GUIDE && !EM.param('appguide')) return;       // 実際の端末で確かめ終わるまでは出さない
+    if (!P.shown()) return;
     if (Date.now() < Number(get(LATER) || 0)) { g.hidden = true; return; }
     if (!P.standalone()) { g.hidden = false; return; }
     // ホーム画面から開いている人には手順は要らない。通知がまだなら、それだけをすすめる
@@ -172,6 +180,7 @@
     var g = EM.$('#appGuide');
     if (!g) return;
     pickOs(g, P.os === 'android' ? 'android' : 'ios');
+    tabs(g);
     // ログインしている人には、あいさつのすぐ下に、細い1段だけ出す（毎日使う部品のじゃまをしない）
     EM.getUser().then(function (u) {
       var w = EM.$('#homeWidgets');
@@ -207,7 +216,7 @@
     var from = Number(EM.param('app')) || 0;
     if (from) set('em_app_icon', String(from));
     var have = Number(get('em_app_icon')) || 0;
-    if (P.os === 'ios' && have < ICON_VER && get('em_app_icon_ok') !== String(ICON_VER)) {
+    if (P.shown() && P.os === 'ios' && have < ICON_VER && get('em_app_icon_ok') !== String(ICON_VER)) {
       bar('appIcon', [
         el('span', { text: have ? 'アイコンが新しくなりました。iPhone では自動で変わらないため、入れ直しをお願いします。' : 'このアイコンは前の形のものです。入れ直すと、通知が使えるようになります。' }),
         el('a', { class: 'btn btn--sm btn--primary', href: '/app/#icon', text: 'やり方' }),
@@ -235,11 +244,13 @@
     if (P.standalone()) mountStandalone();
     EM.$$('[data-app-install]').forEach(function (b) { b.addEventListener('click', doInstall); });
     paintInstall();
+    if (P.shown()) EM.$$('[data-app-only]').forEach(function (n) { n.removeAttribute('hidden'); n.removeAttribute('data-app-only'); });
     mountGuide();
     var pg = EM.$('#appPage');
     if (pg) {
       pickOs(pg, P.os);
-      EM.$$('[data-os-tab]', pg).forEach(function (b) { b.addEventListener('click', function () { pickOs(pg, b.getAttribute('data-os-tab')); }); });
+      tabs(pg);
+      set('em_app_try', '1');
       if (P.inApp && !P.standalone()) EM.$('#appInApp').hidden = false;
       if (P.standalone()) EM.$('#appDone').hidden = false;
       P.mountSettings(EM.$('#appSettings'));

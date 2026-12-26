@@ -55,6 +55,9 @@ revoke all on function public.push_unregister(text) from public, anon;
 grant execute on function public.push_register(text, text, text, text) to authenticated;
 grant execute on function public.push_unregister(text) to authenticated;
 
+-- 関数が、作った鍵をしまえるようにする
+grant select, insert on public.app_internal to service_role;
+
 -- 通知の鍵の「公開してよい側」。鍵そのものは関数 notify が最初に動いたときに自分で作り、app_internal にしまう（人は見ない）
 create or replace function public.push_public_key()
 returns text language sql stable security definer set search_path = '' as $$
@@ -71,6 +74,7 @@ grant update (notify_tips) on public.users to authenticated;
 alter table public.notify_queue add column if not exists want_email   boolean not null default true;
 alter table public.notify_queue add column if not exists want_push    boolean not null default false;
 alter table public.notify_queue add column if not exists push_done_at timestamptz;
+alter table public.notify_queue add column if not exists last_try_at  timestamptz;
 drop index if exists public.idx_notify_queue_unsent;
 create index if not exists idx_notify_queue_mail_wait on public.notify_queue (created_at) where want_email and sent_at is null;
 create index if not exists idx_notify_queue_push_wait on public.notify_queue (created_at) where want_push and push_done_at is null;
@@ -95,14 +99,15 @@ end;
 $$;
 revoke all on function public.notify_push(uuid, text, text, text, text, text) from public, anon, authenticated;
 
--- メール：まだのものを取る（1分ごとになったので、失敗したものは5分ずつ間をあけてやり直す）
+-- メール：まだのものを取る（1分ごとになったので、失敗したものは前に試してから5分以上あけてやり直す。
+-- 送っている途中のものを次の回が取って、同じメールが2通届くのも防ぐ）
 create or replace function public.notify_take(p_limit integer default 50)
 returns table (id uuid, user_id uuid, kind text, subject text, body text, link text)
 language sql security definer set search_path = '' as $$
-  update public.notify_queue q set tries = q.tries + 1
+  update public.notify_queue q set tries = q.tries + 1, last_try_at = now()
    where q.id in (select n.id from public.notify_queue n
                    where n.want_email and n.sent_at is null and n.tries < 5
-                     and (n.tries = 0 or n.created_at < now() - n.tries * interval '5 minutes')
+                     and (n.last_try_at is null or n.last_try_at < now() - interval '5 minutes')
                    order by n.created_at limit greatest(1, least(p_limit, 200)) for update skip locked)
   returning q.id, q.user_id, q.kind, q.subject, q.body, q.link;
 $$;
@@ -245,7 +250,7 @@ select cron.schedule('email-notify', '* * * * *', $cron$
   )
   where not exists (select 1 from public.app_internal where key = 'vapid')
      or exists (select 1 from public.notify_queue where want_email and sent_at is null and tries < 5
-                  and (tries = 0 or created_at < now() - tries * interval '5 minutes'))
+                  and (last_try_at is null or last_try_at < now() - interval '5 minutes'))
      or exists (select 1 from public.notify_queue where want_push and push_done_at is null and created_at > now() - interval '1 hour');
 $cron$);
 -- 片付け（前は関数 notify の中でしていた。送るものが無い時間は関数を呼ばなくなったので、ここで動かす）

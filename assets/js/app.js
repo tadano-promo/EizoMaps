@@ -1359,7 +1359,7 @@
           el('label', { class: 'notify-toggle' }, [cb, el('span', { text: '依頼・返事・提案・メッセージが届いたら、メールで知らせる' })]),
           el('span', { class: 'small muted', text: '例：「〇〇さんから依頼が届きました」「募集に提案が届きました」。メッセージは同じ相手から30分に1通までです。切り替えるとすぐ保存されます。' })
         ]));
-        if (EM.pwa) EM.pwa.mountSettings(box);
+        if (EM.pwa && EM.pwa.shown()) EM.pwa.mountSettings(box);
       });
     });
   };

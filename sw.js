@@ -26,7 +26,8 @@ self.addEventListener('notificationclick', function (e) {
   e.notification.close();
   var link = safeLink(e.notification.data && e.notification.data.link);
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
-    var c = list[0];
+    // ホーム画面で開いている画面を先に。相手に渡す共有ページ（返事をしない）は使わない
+    var c = list.filter(function (w) { return !/^\/(p|s)\/|^\/schedule\/share/.test(new URL(w.url).pathname); })[0];
     if (!c) return self.clients.openWindow(link);
     return c.focus().catch(function () { return c; }).then(function () {
       return new Promise(function (done) {
@@ -35,6 +36,9 @@ self.addEventListener('notificationclick', function (e) {
         ch.port1.onmessage = function () { clearTimeout(t); done(true); };
         c.postMessage({ type: 'em-open', link: link }, [ch.port2]);
       });
-    }).then(function (ok) { if (!ok) return self.clients.openWindow(link); });
+    }).then(function (ok) {
+      // 返事がないとき：その画面をそのまま移す。できなければ新しく開く（focus のあとは openWindow が断られることがあるため、この順）
+      if (!ok) return c.navigate(link).catch(function () { return self.clients.openWindow(link); });
+    });
   }));
 });

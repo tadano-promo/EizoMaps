@@ -60,7 +60,8 @@ async function vapidKey(db: any): Promise<Vapid> {
   if (error) throw new Error(error.message);
   if (!data) {
     // 最初の1回だけ鍵を作る。同時に動いても、先に入ったほうを使う
-    await db.from('app_internal').upsert({ key: 'vapid', value: JSON.stringify(await makeVapid()) }, { onConflict: 'key', ignoreDuplicates: true });
+    const put = await db.from('app_internal').upsert({ key: 'vapid', value: JSON.stringify(await makeVapid()) }, { onConflict: 'key', ignoreDuplicates: true });
+    if (put.error) throw new Error('通知の鍵をしまえませんでした：' + put.error.message);
     ({ data, error } = await read());
     if (error || !data) throw new Error('通知の鍵を用意できませんでした');
   }

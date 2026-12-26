@@ -5,7 +5,7 @@
   document.addEventListener('DOMContentLoaded', function () {
     var q = document.getElementById('helpQuery');
     if (!q) return;
-    var items = Array.prototype.slice.call(document.querySelectorAll('.faq'));
+    var items = Array.prototype.slice.call(document.querySelectorAll('.faq:not([data-app-only])'));
     var groups = Array.prototype.slice.call(document.querySelectorAll('.help-group'));
     var count = document.getElementById('helpCount');
     var empty = document.getElementById('helpEmpty');
