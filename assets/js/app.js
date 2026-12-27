@@ -1452,15 +1452,8 @@
       var ul = el('ul');
       if (u) {
         (mode === 'client' ? NAV_CLIENT : NAV_USER).forEach(function (n) { ul.appendChild(el('li', null, el('a', { href: n[0], text: n[1] }))); });
-        // まだ読んでいないメッセージがあれば、メニューとマイページのボタンに数を出す
+        // 赤丸の数字は、上のベルにだけ出す（2026-12-27 翠くん「ベルにしか赤丸の数字いらないよ」）
         var sbm = EM.sb();
-        if (sbm) sbm.rpc('dm_unread_count').then(function (r) {
-          var n = r && !r.error ? Number(r.data) || 0 : 0;
-          if (!n) return;
-          var a = ul.querySelector('a[href="/messages/"]');
-          if (a) a.appendChild(el('span', { class: 'nav-badge', text: String(n), 'aria-label': '未読 ' + n + '件' }));
-          if (hl && hl.getAttribute('href') !== '/') hl.appendChild(el('span', { class: 'nav-badge', text: String(n), 'aria-label': '未読のメッセージ ' + n + '件' }));
-        });
         // 自分の作品に削除の申し立てが届いていたら、どの画面でも上に知らせる（10/31 タキさん）
         if (sbm && location.pathname.indexOf('/mypage/portfolio') !== 0) sbm.rpc('my_takedown_requests').then(function (r) {
           var open = (r && !r.error && r.data || []).filter(function (t) { return t.status === 'open'; });
