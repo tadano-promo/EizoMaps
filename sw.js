@@ -8,22 +8,25 @@ self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim(
 function safeLink(l) { return typeof l === 'string' && /^\/(?![\/\\])/.test(l) ? l : '/'; }
 
 // アイコンの数字（バッジ。2026-12-27 翠くん）：前に開いてから届いたお知らせの数。開いたら pwa.js が消す
-// ・おすすめの使い方（tag が tip）は数えない ・いま画面を見ているときは数えない
+// ・おすすめの使い方（tag が tip）は数えない
+// ・いま画面を見ているかは、ここでは決めない。iPhone は、閉じた直後のアプリを「見ている」と答えることがあり、
+//   数字が付かなくなるため。いつも付けて、本当に見ている画面には知らせて消してもらう
 // ・数字を出せない機種（Android など）では何もしない（Android は通知があると自動で点が付く）
 var turn = Promise.resolve();
 function addBadge(tag) {
   if (tag === 'tip' || !self.navigator || !self.navigator.setAppBadge) return Promise.resolve();
   // 続けて届いても数えまちがえないように、1つずつ順番に足す。数字で失敗しても、通知は止めない
   turn = turn.then(function () {
-    return self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-  }).then(function (list) {
-    if (list.some(function (w) { return w.visibilityState === 'visible'; })) return;
     return caches.open('em-badge').then(function (c) {
       return c.match('/badge-count').then(function (r) { return r ? r.text() : '0'; }).then(function (t) {
         var n = (parseInt(t, 10) || 0) + 1;
         return c.put('/badge-count', new Response(String(n))).then(function () { return self.navigator.setAppBadge(n); });
       });
     });
+  }).then(function () {
+    return self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  }).then(function (list) {
+    list.forEach(function (w) { w.postMessage({ type: 'em-badge' }); });
   }).catch(function () { /* 上のとおり */ });
   return turn;
 }

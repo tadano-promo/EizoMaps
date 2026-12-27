@@ -216,6 +216,8 @@
   function mountStandalone() {
     document.body.classList.add('is-app');
     if (!document.hidden) clearBadge();
+    // 通知を受け取る係（sw.js）も、開くたびに新しい版か確かめる（ブラウザ任せだと、しばらく古いままのことがある）
+    if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration('/').then(function (r) { return r && r.update(); }).catch(function () { /* 次に開いたときに */ });
     // ブラウザの「再読み込み」が無いので、メニューのいちばん上に置く
     var ul = EM.$('#navPanel ul');
     if (ul) ul.insertBefore(el('li', null, el('a', { href: '#', text: '↻ この画面を読み直す', onclick: function (e) { e.preventDefault(); location.reload(); } })), ul.firstChild);
@@ -242,6 +244,8 @@
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) {
     var d = e.data || {};
+    // お知らせが届いた。いまこの画面を見ているなら、アイコンの数字は要らない
+    if (d.type === 'em-badge') { if (P.standalone() && !document.hidden) clearBadge(); return; }
     if (d.type !== 'em-open' || !/^\/(?![\/\\])/.test(d.link || '')) return;
     if (e.ports && e.ports[0]) e.ports[0].postMessage('ok');
     if (!writing()) { location.href = d.link; return; }
