@@ -19,7 +19,8 @@ window.EM_CONFIG = {
 
   // 「ホーム画面に置いて、アプリのように使う」の案内を、みんなに見せるか。
   // 実際の iPhone・Android で確かめ終わるまでは false（/app/ を直接開けば見られる）
-  APP_GUIDE: false,
+  // 2026-12-27：iPhone・Android の両方で確かめたので、出すことにした（翠くんOK）
+  APP_GUIDE: true,
 
   // 問い合わせ先
   CONTACT_EMAIL: 'info@eizo-maps.com',
