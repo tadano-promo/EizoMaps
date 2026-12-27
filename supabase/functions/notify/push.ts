@@ -99,9 +99,19 @@ const T: Record<string, [string, string]> = {
   project_cancel_request: ['途中キャンセルの申請が届きました', '3日以内に、開いて返事をしてください。'],
   project_cancel_remind: ['途中キャンセルの申請に、まだ返事がありません', '開いて返事をしてください。'],
   schedule_feedback: ['スケジュールに返事が届きました', '共有した相手からの返事を確かめてください。'],
+  schedule_today: ['今日の予定があります', '時間と場所を確かめましょう。'],
+  project_files: ['案件のファイルについてのお知らせ', '開いて確かめてください。'],
+  project_resumed: ['案件に動きがありました', '見積もりが取り下げられました。開いて確かめてください。'],
+  project_continued: ['作業はそのまま続きます', '開いて確かめてください。'],
+  withholding_set: ['源泉徴収について返事がありました', '案件のページで確かめてください。'],
+  project_cancel_declined: ['途中キャンセルの申請に返事が届きました', '開いて確かめてください。'],
+  project_cancel_admin: ['案件について運営からのお知らせ', '開いて確かめてください。'],
+  review_published: ['あなたへの評価が公開されました', 'マイページの「評価」で読めます。'],
+  inquiry: ['お問い合わせが届きました', '管理画面で確かめてください。'],
   test: ['お知らせのテストです', 'この画面が見えたら、準備はできています。'],
 };
 export function pushText(r: { kind: string; subject: string | null; body: string | null; link: string }) {
-  const t = r.kind === 'tip' && r.subject ? [r.subject, r.body ?? ''] : (T[r.kind] ?? ['Eizo Maps からのお知らせ', '開いて確かめてください。']);
-  return { title: t[0], body: t[1], link: r.link, tag: r.kind === 'tip' ? 'tip' : r.link };
+  const own = r.kind === 'tip' || r.kind === 'announce';   // 文をそのまま使ってよいもの
+  const t = own && r.subject ? [r.subject, r.body ?? ''] : (T[r.kind] ?? ['Eizo Maps からのお知らせ', '開いて確かめてください。']);
+  return { title: t[0], body: t[1], link: r.link, tag: own ? r.kind : r.link };
 }

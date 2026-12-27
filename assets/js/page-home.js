@@ -723,6 +723,11 @@
       if (news.length) renderNews(news);
       if (ads.length)  renderAds(ads);
       if (news.length) section.hidden = false;
+      // 通知「運営からのお知らせ」を押して来た人には、そのお知らせを開いて見せる
+      if (news.length && location.hash === '#newsSection') {
+        var first = list.querySelector('details'); if (first) first.open = true;
+        section.scrollIntoView({ block: 'start' });
+      }
     }).catch(function () {
       // お知らせは補助的な情報なので、取れなくてもトップページは普通に出す
     });

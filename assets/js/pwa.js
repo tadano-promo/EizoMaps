@@ -136,10 +136,10 @@
             tb.addEventListener('change', function () {
               EM.sb().from('users').update({ notify_tips: tb.checked }).eq('id', u.id).then(function (x) {
                 if (x.error) { tb.checked = !tb.checked; EM.toast(EM.errorText(x.error), 'error'); return; }
-                EM.toast(tb.checked ? 'おすすめの使い方をお届けします' : 'おすすめの使い方を止めました');
+                EM.toast(tb.checked ? '運営からのお知らせと、おすすめの使い方をお届けします' : '運営からのお知らせと、おすすめの使い方を止めました');
               });
             });
-            root.appendChild(el('label', { class: 'notify-toggle' }, [tb, el('span', { text: 'おすすめの使い方も受け取る（2週間に1回まで）' })]));
+            root.appendChild(el('label', { class: 'notify-toggle' }, [tb, el('span', { text: '運営からのお知らせと、おすすめの使い方（2週間に1回まで）も受け取る' })]));
             var tst = el('button', { type: 'button', class: 'btn btn--sm', text: 'ためしに1通送る' });
             tst.addEventListener('click', function () {
               tst.disabled = true;
