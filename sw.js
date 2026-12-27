@@ -7,6 +7,27 @@ self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim(
 
 function safeLink(l) { return typeof l === 'string' && /^\/(?![\/\\])/.test(l) ? l : '/'; }
 
+// アイコンの数字（バッジ。2026-12-27 翠くん）：前に開いてから届いたお知らせの数。開いたら pwa.js が消す
+// ・おすすめの使い方（tag が tip）は数えない ・いま画面を見ているときは数えない
+// ・数字を出せない機種（Android など）では何もしない（Android は通知があると自動で点が付く）
+var turn = Promise.resolve();
+function addBadge(tag) {
+  if (tag === 'tip' || !self.navigator || !self.navigator.setAppBadge) return Promise.resolve();
+  // 続けて届いても数えまちがえないように、1つずつ順番に足す。数字で失敗しても、通知は止めない
+  turn = turn.then(function () {
+    return self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  }).then(function (list) {
+    if (list.some(function (w) { return w.visibilityState === 'visible'; })) return;
+    return caches.open('em-badge').then(function (c) {
+      return c.match('/badge-count').then(function (r) { return r ? r.text() : '0'; }).then(function (t) {
+        var n = (parseInt(t, 10) || 0) + 1;
+        return c.put('/badge-count', new Response(String(n))).then(function () { return self.navigator.setAppBadge(n); });
+      });
+    });
+  }).catch(function () { /* 上のとおり */ });
+  return turn;
+}
+
 self.addEventListener('push', function (e) {
   var d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = {}; }
@@ -17,7 +38,7 @@ self.addEventListener('push', function (e) {
     badge: '/assets/img/badge-96.png',
     tag: d.tag || 'em', renotify: true, lang: 'ja',
     data: { link: safeLink(d.link) }
-  }));
+  }).then(function () { return addBadge(d.tag); }));
 });
 
 // 通知を押したら、そのページを開く。もう開いている画面があれば、そこへ知らせる

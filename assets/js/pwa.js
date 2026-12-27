@@ -5,6 +5,7 @@
    ・スマホの通知のオン・オフ（/app/・マイページの「アカウント」。クリエイターもクライアントも同じ）
    ・ホーム画面から開いているときだけ：メニューに「この画面を読み直す」／新しい版が出たら知らせる／
      アイコンが古いとき（iPhone は自動で変わらない）は入れ直し方を知らせる
+   ・アイコンの数字（バッジ）は sw.js が足し、開いたらここで消す
    ★アイコンを変えるときは、ICON_VER と、manifest の「?app=」「?i=」を同じ数字に上げる
    ===================================================================== */
 (function (EM) {
@@ -206,8 +207,15 @@
       bar('appNew', [el('span', { text: '新しい版があります。' }), el('button', { type: 'button', class: 'btn btn--sm btn--primary', text: '読み直す', onclick: function () { location.reload(); } })]);
     }).catch(function () { /* 通信できないときは次の機会に */ });
   }
+  // アイコンの数字を消す（数えていた分も0に戻す）
+  function clearBadge() {
+    if (!navigator.clearAppBadge) return;
+    navigator.clearAppBadge().catch(function () { /* 出せない設定のとき */ });
+    if (window.caches) caches.delete('em-badge').catch(function () { /* 次に開いたときに */ });
+  }
   function mountStandalone() {
     document.body.classList.add('is-app');
+    if (!document.hidden) clearBadge();
     // ブラウザの「再読み込み」が無いので、メニューのいちばん上に置く
     var ul = EM.$('#navPanel ul');
     if (ul) ul.insertBefore(el('li', null, el('a', { href: '#', text: '↻ この画面を読み直す', onclick: function (e) { e.preventDefault(); location.reload(); } })), ul.firstChild);
@@ -227,6 +235,7 @@
     var left = 0;
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) { left = Date.now(); return; }
+      clearBadge();
       if (left && Date.now() - left > 10 * 60000) checkVersion();
     });
   }
