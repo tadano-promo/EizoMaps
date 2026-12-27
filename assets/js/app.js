@@ -1031,6 +1031,7 @@
   ];
   var NAV_USER = [
     ['/mypage/', 'マイページ'],
+    ['/notices/', 'お知らせ'],
     ['/messages/', 'メッセージ'],
     ['/mypage/portfolio.html', 'ポートフォリオ管理'],
     ['/mypage/stock.html', 'ストックページ'],
@@ -1046,6 +1047,7 @@
   // クライアントとして使っているときのメニュー（制作側の道具は出さない・2026-11-15 翠くん）
   var NAV_CLIENT = [
     ['/mypage/client/', 'マイページ'],
+    ['/notices/', 'お知らせ'],
     ['/messages/', 'メッセージ'],
     ['/projects/', '依頼した案件'],
     ['/jobs/new.html', '募集を出す'],
@@ -1106,6 +1108,10 @@
   /* ---------- アイコン（線だけのシンプルな絵。部品の見出しに必ず付ける） ---------- */
   var ICONS = {
     plus:     [['path', 'M12 5v14M5 12h14']],
+    bell:     [['path', 'M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7z'], ['path', 'M10 20.5a2.2 2.2 0 0 0 4 0']],
+    chat:     [['path', 'M4 5h16v11H11l-4 4v-4H4z']],
+    star:     [['path', 'M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.6 9z']],
+    info:     [['circle', 12, 12, 8.5], ['path', 'M12 11v5M12 8v.1']],
     search:   [['circle', 11, 11, 7], ['path', 'M20 20l-3.6-3.6']],
     calendar: [['rect', 3, 5, 18, 16, 2], ['path', 'M3 10h18M8 3v4M16 3v4']],
     week:     [['rect', 3, 5, 18, 14, 2], ['path', 'M3 10h18M6 14h7M9 17h9']],
@@ -1246,6 +1252,19 @@
     ['doc',    '募集を出す', function () { return '/jobs/new.html'; }],
     ['film',   '依頼した案件を見る', function () { return '/projects/'; }]
   ];
+  // ベルの数を出し直す。いま開いているページへのお知らせは、もう見たので数えない
+  EM.paintBell = function () {
+    var b = document.getElementById('bellBtn'), sb = EM.sb();
+    if (!b || !sb) return;
+    sb.rpc('notices_count', { p_path: location.pathname.replace(/index\.html$/, '') + location.search }).then(function (r) {
+      var n = r && !r.error ? Number(r.data) || 0 : 0;
+      var old = b.querySelector('.nav-badge'); if (old) old.remove();
+      b.setAttribute('aria-label', n ? 'お知らせ 新しいもの ' + n + '件' : 'お知らせ');
+      if (n && !/^\/notices\//.test(location.pathname)) b.appendChild(el('span', { class: 'nav-badge', 'aria-hidden': 'true', text: n > 99 ? '99+' : String(n) }));
+    }, function () { /* 数が取れないときは、ベルだけ出す */ });
+  };
+  // しばらくぶりに戻ってきたときも、数を新しくする
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) EM.paintBell(); });
   function mountTools(slot, mode) {
     var items = mode === 'client' ? EM.QUICK_ADD_CLIENT : EM.QUICK_ADD;
     var menu = el('div', { class: 'qa__menu', role: 'menu', hidden: true }, items.map(function (q) {
@@ -1255,8 +1274,12 @@
       [EM.icon('plus'), el('span', { class: 'qa__label', text: '追加' })]);
     var searchBtn = el('button', { type: 'button', class: 'icon-btn', 'aria-label': '探す（/ キー）', title: '探す（/ キー）' }, EM.icon('search'));
     var wrap = el('div', { class: 'qa' }, [addBtn, menu]);
+    // お知らせのベル（2026-12-27 翠くん）。クリエイターもクライアントも同じ
+    var bell = el('a', { class: 'icon-btn bell', id: 'bellBtn', href: '/notices/', 'aria-label': 'お知らせ', title: 'お知らせ' }, EM.icon('bell'));
     slot.appendChild(searchBtn);
+    slot.appendChild(bell);
     slot.appendChild(wrap);
+    EM.paintBell();
     function setOpen(open) { menu.hidden = !open; addBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); }
     addBtn.addEventListener('click', function (e) { e.stopPropagation(); setOpen(menu.hidden); });
     document.addEventListener('click', function (e) { if (!wrap.contains(e.target)) setOpen(false); });
@@ -1429,15 +1452,8 @@
       var ul = el('ul');
       if (u) {
         (mode === 'client' ? NAV_CLIENT : NAV_USER).forEach(function (n) { ul.appendChild(el('li', null, el('a', { href: n[0], text: n[1] }))); });
-        // まだ読んでいないメッセージがあれば、メニューとマイページのボタンに数を出す
+        // 赤丸の数字は、上のベルにだけ出す（2026-12-27 翠くん「ベルにしか赤丸の数字いらないよ」）
         var sbm = EM.sb();
-        if (sbm) sbm.rpc('dm_unread_count').then(function (r) {
-          var n = r && !r.error ? Number(r.data) || 0 : 0;
-          if (!n) return;
-          var a = ul.querySelector('a[href="/messages/"]');
-          if (a) a.appendChild(el('span', { class: 'nav-badge', text: String(n), 'aria-label': '未読 ' + n + '件' }));
-          if (hl && hl.getAttribute('href') !== '/') hl.appendChild(el('span', { class: 'nav-badge', text: String(n), 'aria-label': '未読のメッセージ ' + n + '件' }));
-        });
         // 自分の作品に削除の申し立てが届いていたら、どの画面でも上に知らせる（10/31 タキさん）
         if (sbm && location.pathname.indexOf('/mypage/portfolio') !== 0) sbm.rpc('my_takedown_requests').then(function (r) {
           var open = (r && !r.error && r.data || []).filter(function (t) { return t.status === 'open'; });

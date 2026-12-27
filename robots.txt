@@ -10,5 +10,6 @@ Disallow: /s/
 Disallow: /admin/
 Disallow: /schedule/
 Disallow: /messages/
+Disallow: /notices/
 
 Sitemap: https://eizo-maps.com/sitemap.xml

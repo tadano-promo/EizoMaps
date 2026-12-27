@@ -2676,13 +2676,6 @@ body[data-mode="client"] .app-eyebrow, body[data-mode="client"] .app-set .app-li
   .app-br { display: inline; }
 }
 
-/* 未読の数が付くと、スマホで右はしの ☰ が切れていた（2026-12-27）。数はボタンの角に重ねる */
-@media (max-width: 440px) {
-  .site-header .wrap { gap: 8px; }
-  .header-login { position: relative; padding-inline: 11px; }
-  .header-login .nav-badge { position: absolute; top: -7px; right: -5px; margin: 0; }
-}
-@media (max-width: 370px) { .site-header .logo { font-size: 18px; } }
 /* コラムの中の広告（2026-12-27）。記事や自分たちの案内と見分けがつくように囲む */
 .col-ad { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 18px 20px; margin: 40px 0 0; font-size: 14px; }
 .col-ad__title { font-weight: 700; margin: 0 0 6px; }
@@ -2702,3 +2695,43 @@ body[data-mode="client"] .app-eyebrow, body[data-mode="client"] .app-set .app-li
 }
 .col-ad .col-ad__photo { display: block; width: 100%; height: auto; border-radius: 8px; margin: 12px 0 14px; }
 @media (min-width: 700px) { .col-ad .col-ad__photo { grid-column: 1; grid-row: 1 / 5; margin: 0; align-self: center; } }
+
+/* ---------- お知らせのベルと一覧（2026-12-27 翠くん） ---------- */
+.bell { position: relative; }
+.bell .nav-badge { position: absolute; top: -7px; right: -7px; margin: 0; min-width: 17px; line-height: 17px; padding: 0 4px; }
+.notices { max-width: 760px; }
+.notices__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+.notices__head h1 { margin: 0; }
+.notices__day { font-size: 13px; color: #a5a5b8; font-weight: 500; margin: 26px 0 6px; }
+.notices__list { list-style: none; margin: 0; padding: 0; }
+.notices__list li { border-bottom: 1px solid var(--border); }
+.nt { position: relative; display: flex; gap: 14px; align-items: flex-start; padding: 14px 8px 14px 18px; border-radius: var(--radius-s); }
+.nt:hover, .nt:focus-visible { background: var(--surface); }
+.nt.is-unread::before { content: ''; position: absolute; left: 3px; top: 30px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.nt__ico { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border); display: grid; place-items: center; color: #c9c9d6; }
+.nt.is-unread .nt__ico { color: var(--accent); }
+.nt__main { display: grid; gap: 3px; min-width: 0; }
+.nt__title { font-weight: 500; line-height: 1.6; overflow-wrap: anywhere; }
+.nt.is-unread .nt__title { font-weight: 700; }
+.nt__n { display: inline-block; margin-left: 8px; padding: 0 8px; border-radius: 999px; background: var(--surface2); font-size: 11px; font-weight: 500; line-height: 20px; }
+.nt__body { font-size: 13px; color: #b5b5c4; line-height: 1.6; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.nt__at { font-size: 12px; color: #8f8fa3; }
+.notices__more { text-align: center; margin: 20px 0; }
+.notices__empty { text-align: center; margin-top: 20px; }
+.notices__empty .ico { width: 30px; height: 30px; color: #8f8fa3; }
+body[data-mode="client"] .nt.is-unread::before { background: var(--client); }
+body[data-mode="client"] .nt.is-unread .nt__ico { color: var(--client); }
+/* ベルが増えたので、スマホの帯を詰める */
+@media (max-width: 440px) {
+  .site-header .wrap { gap: 6px; }
+  .site-header .logo { font-size: 18px; }
+  .header-actions, .header-tools { gap: 5px; }
+  .header-login { padding-inline: 8px; font-size: 12px; }
+  .nav-toggle { width: 36px; height: 34px; }
+}
+@media (max-width: 370px) {
+  .site-header .logo { font-size: 15px; }
+  .header-tools .icon-btn { width: 30px; height: 32px; }
+  .qa__btn { padding: 7px 6px; }
+  .header-login { padding-inline: 6px; }
+}
