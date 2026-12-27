@@ -144,7 +144,7 @@
             tst.addEventListener('click', function () {
               tst.disabled = true;
               EM.sb().rpc('push_test').then(function (x) {
-                say(x.error ? EM.errorText(x.error) : '送りました。1〜2分のうちに、この画面の外に「お知らせのテストです」と出ます。');
+                say(x.error ? EM.errorText(x.error) : '送りました。10秒ほどで「お知らせのテストです」と出ます。1分たっても出ないときは、おやすみモード・集中モード・サイレントモードを切ってみてください。');
                 setTimeout(function () { tst.disabled = false; }, x.error ? 3000 : 60000);
               });
             });
