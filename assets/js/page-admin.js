@@ -13,7 +13,7 @@
     var propFilter = 'stocked';
     var adImageUrl = null;
 
-    var ANN_COLS = 'id,kind,title,body,link_url,link_label,visibility,is_published,send_push,pushed_at,pinned,published_at,created_at,updated_at';
+    var ANN_COLS = 'id,kind,title,body,link_url,link_label,visibility,is_published,send_push,send_email,pushed_at,pinned,published_at,created_at,updated_at';
     var AD_COLS  = 'id,slot,title,body,sponsor,image_url,link_url,ad_code,starts_at,ends_at,is_active,sort_order,created_at,updated_at';
     var ART_COLS = 'id,slug,title,excerpt,category,visibility,status,source,author_user_id,published_at,updated_at';
 
@@ -157,6 +157,7 @@
       EM.$('#annPinned').checked = false;
       EM.$('#annPublished').checked = false;
       EM.$('#annPush').checked = true;
+      EM.$('#annMail').checked = false;
       EM.$('#annSaveBtn').textContent = '保存する';
     }
     EM.$('#annResetBtn').addEventListener('click', annReset);
@@ -177,7 +178,8 @@
         link_label: EM.$('#annLinkLabel').value.trim() || null,
         pinned: EM.$('#annPinned').checked,
         is_published: EM.$('#annPublished').checked,
-        send_push: EM.$('#annPush').checked
+        send_push: EM.$('#annPush').checked,
+        send_email: EM.$('#annMail').checked
       };
       var id = EM.$('#annId').value;
       var btn = EM.$('#annSaveBtn'); btn.setAttribute('aria-busy', 'true');
@@ -205,7 +207,7 @@
               n.pinned ? el('span', { class: 'tag', text: '固定' }) : null,
               el('span', { class: 'tag', text: n.visibility === 'members' ? '会員限定' : '全員に公開' }),
               el('span', { class: 'tag', text: n.is_published ? '公開中' : '下書き' }),
-              n.pushed_at ? null : el('span', { class: 'tag', text: n.send_push ? '公開すると通知' : '通知なし' }),
+              n.pushed_at ? null : el('span', { class: 'tag', text: n.send_push && n.send_email ? '公開すると通知とメール' : n.send_push ? '公開すると通知' : n.send_email ? '公開するとメール' : '通知なし' }),
               el('span', { class: 'row-item__title', text: n.title })
             ]),
             el('div', { class: 'row-item__ops' }, [
@@ -235,6 +237,7 @@
       EM.$('#annPinned').checked = !!n.pinned;
       EM.$('#annPublished').checked = !!n.is_published;
       EM.$('#annPush').checked = n.send_push !== false;
+      EM.$('#annMail').checked = !!n.send_email;
       EM.$('#annSaveBtn').textContent = 'この内容で更新する';
       EM.$('#annForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
