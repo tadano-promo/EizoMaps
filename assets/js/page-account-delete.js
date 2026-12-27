@@ -42,7 +42,7 @@
       }).catch(function (e) { btn.removeAttribute('aria-busy'); EM.notice(msg, EM.errorText(e), 'error'); });
     });
     EM.$('#signOutBtn').addEventListener('click', function () {
-      sb.auth.signOut().then(function () { location.replace('/'); });
+      (EM.pwa ? EM.pwa.disable() : Promise.resolve()).then(function () { return sb.auth.signOut(); }).then(function () { location.replace('/'); });
     });
 
     /* データを保存する（自分の分だけ。読み取りの決まりで他人の分は取れない） */
@@ -91,7 +91,7 @@
           if (r.error) throw r.error;
           EM.$('#doneDate').textContent = dateText(r.data.purge_after);
           show('#doneBox');
-          return sb.auth.signOut();
+          return (EM.pwa ? EM.pwa.disable() : Promise.resolve()).then(function () { return sb.auth.signOut(); });
         }).catch(function (err) {
           btn.removeAttribute('aria-busy');
           EM.notice(msg, EM.errorText(err), 'error');

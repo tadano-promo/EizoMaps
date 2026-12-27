@@ -19,9 +19,13 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.js" integrity="sha384-iLddHTLokph6Omwoyid4XKxHaWa6w41BnoEj0q5oOrzmYPpHIKt1wyjReA7s//pP" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
 <script src="/assets/js/config.js" defer></script>
 <script src="/assets/js/app.js" defer></script>
+<script src="/assets/js/pwa.js" defer></script>
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/img/favicon-32.png">
-<link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+<link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png?i=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Eizo Maps">
+<meta name="theme-color" content="#0a0a0f">
 <meta property="og:image" content="https://eizo-maps.com/assets/img/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -44,6 +48,7 @@
       <li>案件情報、メッセージ、評価、問題報告の内容</li>
       <li>利用者がほかのクリエイターをおすすめしたときに入力された情報（その方の活動名、職種、その方が公開している SNS や作品のページの URL、おすすめのひとこと）。これは、おすすめされた方ご本人から直接いただく情報ではありません</li>
       <li>Google カレンダーと連携した場合、連携した Google アカウント（複数つないだ場合はそれぞれ）のメールアドレス、カレンダーの一覧、選んだカレンダーの予定がある日時（くわしくは第10条）</li>
+      <li>通知をオンにした場合、その端末に通知を届けるための宛先と鍵（ブラウザが発行するもの）、端末の種類（iPhone・Android・パソコンなど）</li>
       <li>アクセスに伴い自動的に送信される情報（IPアドレス、ブラウザの種類等）</li>
     </ul>
 
@@ -53,6 +58,7 @@
       <li>クリエイターの検索・表示、ポートフォリオの共有</li>
       <li>案件の記録、評価の集計・表示</li>
       <li>依頼・返事・提案・メッセージなどが届いたことの、メールでのお知らせ（マイページの「アカウント」でいつでも止められます）</li>
+      <li>スマホ・パソコンの画面に出す通知（利用者がその端末でオンにした場合）。依頼・返事・メッセージなどが届いたことと、おすすめの使い方（2週間に1回まで）をお知らせします。どちらもマイページの「アカウント」でいつでも止められます</li>
       <li>不正利用の検知および対応</li>
       <li>Google カレンダーとの予定の同期と、空き状況の表示（利用者が連携した場合）</li>
       <li>お問い合わせへの対応</li>
@@ -86,6 +92,7 @@
       <dt>Google アナリティクス</dt><dd>アクセス状況の計測（第6条をご覧ください）</dd>
       <dt>YouTube / Vimeo</dt><dd>動画の埋め込み再生（各社のプライバシーポリシーが適用されます）</dd>
       <dt>Google</dt><dd>Google アカウントでのログイン、Google カレンダー連携（Google のプライバシーポリシーが適用されます。くわしくは第10条）</dd>
+      <dt>Apple / Google / Mozilla / Microsoft</dt><dd>通知の配信（通知をオンにした場合だけ。使っている端末やブラウザの会社を通して届きます。通知の文は暗号にして送り、相手の名前・金額・メッセージの中身は入れません）</dd>
     </dl>
 
     <h2>6. Cookie 等と、外部への情報の送信</h2>
@@ -111,6 +118,7 @@
       <li>退会の手続きから30日間は、ログインすれば元に戻せます。30日を過ぎると、プロフィール・作品・鍵付きページ・スケジュール・定型文のひな形・Google カレンダーの情報などを削除します。</li>
       <li>次のものは、取引と評価の記録として退会後も保管します：利用者が書いた評価（「退会したユーザー」として表示）、利用者について書かれた評価（表には出しません。会社について書かれた評価は表示を続けます）、案件の記録。</li>
       <li>退会した方が同じメールアドレスや同じ Google アカウントでまた登録したときに、前の評価をつなぐため、メールアドレスと Google アカウントの番号を元に戻せない形（ハッシュ）に変えて保管します。この目的以外には使いません。</li>
+      <li>通知の宛先は、通知を止めたとき・ログアウトしたとき・端末からアイコンを消して届かなくなったときに削除します。</li>
       <li>このほか、取引の証跡として必要な記録は、法令に定める期間保管する場合があります。</li>
     </ul>
 

@@ -17,6 +17,10 @@ window.EM_CONFIG = {
   // 本番ドメイン（共有リンクの生成とメール認証の戻り先に使用）
   SITE_ORIGIN: 'https://eizo-maps.com',
 
+  // 「ホーム画面に置いて、アプリのように使う」の案内を、みんなに見せるか。
+  // 実際の iPhone・Android で確かめ終わるまでは false（/app/ を直接開けば見られる）
+  APP_GUIDE: false,
+
   // 問い合わせ先
   CONTACT_EMAIL: 'info@eizo-maps.com',
   SUPPORT_EMAIL: 'support@eizo-maps.com'
