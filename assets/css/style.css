@@ -2700,3 +2700,5 @@ body[data-mode="client"] .app-eyebrow, body[data-mode="client"] .app-set .app-li
   .col-ad__pic { grid-column: 1; grid-row: 1 / 5; margin: 0; align-self: center; }
   .col-ad > :not(.col-ad__pic) { grid-column: 2; }
 }
+.col-ad .col-ad__photo { display: block; width: 100%; height: auto; border-radius: 8px; margin: 12px 0 14px; }
+@media (min-width: 700px) { .col-ad .col-ad__photo { grid-column: 1; grid-row: 1 / 5; margin: 0; align-self: center; } }
