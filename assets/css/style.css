@@ -2735,3 +2735,15 @@ body[data-mode="client"] .nt.is-unread .nt__ico { color: var(--client); }
   .qa__btn { padding: 7px 6px; }
   .header-login { padding-inline: 6px; }
 }
+
+/* トップの言葉と並びの見直し（2026-12-28） */
+.top-cards .card { display: flex; flex-direction: column; text-decoration: none; color: inherit; transition: border-color .15s; }
+.top-cards .card:hover, .top-cards .card:focus-visible { border-color: var(--accent); }
+#pitchClient .card:hover, #pitchClient .card:focus-visible { border-color: var(--client); }
+.top-go { margin-top: auto; padding-top: 14px; color: var(--accent); font-size: 14px; }
+.top-go--client { color: var(--client); }
+.top-join { margin-top: 26px; }
+.top-promise p { color: #c9c9d6; }
+@media (max-width: 760px) { .pc-br { display: none; } }
+.btn--client { background: var(--client); border-color: var(--client); color: #0a0a0f; }
+.btn--client:hover { filter: brightness(1.08); }
