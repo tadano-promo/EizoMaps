@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Eizo Maps",
   "short_name": "Eizo Maps",
-  "description": "映像をつくる人と依頼する人をつなぐ、映像制作の信頼プラットフォーム。",
+  "description": "この映像、つくった人に頼める。作品を見て、そのまま相談できます。",
   "lang": "ja",
   "start_url": "/?app=1",
   "scope": "/",

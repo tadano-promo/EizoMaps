@@ -96,7 +96,7 @@
   /* ---------- ボタンが押された数（コラム→予算の目安→募集、の流れを見るため） ---------- */
   try {
     document.addEventListener('click', function (e) {
-      var a = e.target && e.target.closest ? e.target.closest('a[data-cta], article.doc a.btn, #pitchClient a.btn, #pitchCreator a.btn') : null;
+      var a = e.target && e.target.closest ? e.target.closest('a[data-cta], article.doc a.btn, #homeHero .cta a, #pitchClient a.card, #pitchCreator a.card, #pitchCreator a.btn') : null;
       if (!a) return;
       var params = { cta_id: a.getAttribute('data-cta') || (location.pathname.replace(/\/$/, '') || '/home'), cta_text: (a.textContent || '').trim().slice(0, 40), link_url: (a.getAttribute('href') || '').split('?')[0] };
       /* 2026-11-24：Google アナリティクスは記録をまとめて後から送るため、すぐ次のページに移ると
@@ -1022,6 +1022,7 @@
   /* ---------- ヘッダー / フッター ---------- */
   var NAV_PUBLIC = [
     ['/', 'ホーム'],
+    ['/about/', 'Eizo Maps って何？'],
     ['/creators/', 'クリエイターを探す'],
     ['/zapping/', 'ZAPPING'],
     ['/jobs/', '募集を見る'],
@@ -1505,8 +1506,8 @@
       el('a', { href: '/', class: 'logo', 'aria-label': 'Eizo Maps' }, [el('span', { text: 'Eizo' }), el('b', { text: 'Maps' })]),
       el('p', { class: 'small f-note' }, [
         // 言葉の途中で折り返さないように、2つのまとまりに分けておく
-        el('span', { text: 'クリエイターとクライアントを対等につなぐ、' }),
-        el('span', { text: '映像制作の信頼プラットフォーム。' })
+        el('span', { text: 'この映像、つくった人に頼める。' }),
+        el('span', { text: '作品を見て、そのまま相談できます。' })
       ])
     ]));
     var fl = el('ul');

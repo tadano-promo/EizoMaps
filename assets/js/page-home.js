@@ -11,6 +11,7 @@
     EM.getUser().then(function (u) {
       if (!u) return;
       EM.$('#homeHero').hidden = true;
+      EM.$('#pitchClient').hidden = true;   // ログインした人には、下でクライアントのときだけ出す
       EM.$('#homeMe').hidden = false;
       loadMe(u);
     });
