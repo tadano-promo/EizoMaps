@@ -9,6 +9,7 @@
     var box = EM.$('#myReviews');
     if (!sb || !box) return;
     var msg = EM.$('#reviewMsg');
+    var isClientPage = /^\/mypage\/client\//.test(location.pathname);
 
     var STATUS = {
       pending:   '運営が確認中',
@@ -34,17 +35,18 @@
     function load() {
       return Promise.all([
         sb.from('reviews')
-          .select('id,score,comment,source,status,published_at,created_at,review_objections(id,status,reason,admin_note)')
+          .select('id,score,score_quality,score_process,score_contact,comment,reviewer_role,source,status,published_at,created_at,review_objections(id,status,reason,admin_note)')
           .eq('reviewee_id', me.id).in('status', ['published', 'removed'])
           .order('created_at', { ascending: false }),
         sb.from('reviews')
           .select('id,score,comment,source,status,published_at,created_at,reviewee_id,review_objections(id,status,reason)')
           .eq('reviewer_id', me.id)
-          .order('created_at', { ascending: false })
+          .order('created_at', { ascending: false }),
+        isClientPage ? { data: null } : sb.from('creators').select('id,handle,is_published').eq('user_id', me.id).maybeSingle()
       ]).then(function (res) {
         if (res[0].error) throw res[0].error;
         if (res[1].error) throw res[1].error;
-        render(res[0].data || [], res[1].data || []);
+        render(res[0].data || [], res[1].data || [], res[2].data);
       });
     }
 
@@ -67,8 +69,32 @@
       ]);
     }
 
-    function render(aboutMe, mine) {
+    // 前に一緒に仕事をした人へ、評価をお願いする（クリエイターだけ。2026-12-28）
+    function askCard(c) {
+      var card = el('div', { class: 'card star-ask' }, [
+        el('h3', { text: '最初の星をもらおう' }),
+        el('p', { class: 'small', text: '前に一緒に仕事をした人に、評価をお願いできます。Eizo Maps の外でした仕事でも大丈夫です。' })
+      ]);
+      if (!c || !c.is_published) {
+        card.appendChild(el('p', { class: 'small muted', text: 'プロフィールを公開すると、お願いの文をコピーできるようになります。' }));
+        return card;
+      }
+      var url = location.origin + (c.handle ? '/@' + c.handle : '/creators/detail.html?id=' + encodeURIComponent(c.id)) + '#reviewWrite';
+      var text = '以前はお仕事をご一緒させていただき、ありがとうございました。\n映像の仕事のプロフィールを Eizo Maps に作りました。よろしければ、一緒に仕事をしてどうだったかを、評価として書いていただけませんか。\n' + url + '\n（書くには無料の登録が必要です。お名前は表示されません）';
+      card.appendChild(el('p', { class: 'small muted', text: '送ってもらった評価は、運営が確認してから公開します。書く人には、無料の登録が必要です。' }));
+      card.appendChild(el('div', { class: 'form-actions' }, el('button', { class: 'btn btn--primary', type: 'button', text: 'お願いの文をコピー', onclick: function () {
+        (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { EM.toast('コピーしました。LINEやメールに貼って送れます'); }, function () { window.prompt('下の文字をコピーしてください', text); });
+      } })));
+      return card;
+    }
+
+    function render(aboutMe, mine, creator) {
       EM.clear(box);
+
+      var counted = aboutMe.filter(function (r) { return r.status === 'published' && r.reviewer_role === (isClientPage ? 'creator' : 'client'); });
+      if (counted.length) box.appendChild(EM.starBox(EM.starStats(counted)));
+      if (!isClientPage && counted.length < EM.STAR_MIN) box.appendChild(askCard(creator));
+      if (isClientPage && !counted.length) box.appendChild(el('p', { class: 'small', text: '依頼した仕事が納品されると、クリエイターから評価を受けられます。3件そろうと、会社の「いまの星」が出ます。' }));
 
       box.appendChild(el('h3', { text: 'あなたへの評価' }));
       box.appendChild(el('p', { class: 'small muted',

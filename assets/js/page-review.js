@@ -24,6 +24,7 @@
     score.addEventListener('input', syncScore);
     syncScore();
 
+    var items = EM.starItemInputs();
     var comment = EM.$('#comment');
     // サイトの使いにくさが相手の評価に混ざらないように（2026-11-17 翠くん）
     var SITE_WORDS = /(Eizo ?Maps|映像マップ|サイト|アプリ|画面|ボタン|使いにく|使いづら|分かりにく|わかりにく|分かりづら|わかりづら|操作|通知が)/i;
@@ -70,6 +71,8 @@
       EM.$('#reviewScopeText').textContent = cp.my_role === 'creator'
         ? '依頼内容の分かりやすさ・連絡の早さ・確認や支払いの進め方など、一緒に仕事をしてどうだったかを書いてください。'
         : '提案の分かりやすさ・連絡の早さ・仕上がり・納期など、一緒に仕事をしてどうだったかを書いてください。';
+      // 項目ごとの星は、クリエイターへの評価だけ
+      if (cp.my_role === 'client') EM.$('#starItems').appendChild(items.node);
       EM.$('#reviewForm').hidden = false;
     }).catch(function (e) { EM.notice(msg, EM.errorText(e), 'error'); });
 
@@ -81,14 +84,14 @@
       var btn = EM.$('#submitBtn');
       btn.setAttribute('aria-busy', 'true');
 
-      sb.from('reviews').insert({
+      sb.from('reviews').insert(Object.assign({
         project_id: projectId,
         reviewer_id: user.id,
         reviewee_id: cp.reviewee_id,
         reviewer_role: cp.my_role,
         score: Number(Number(score.value).toFixed(1)),
         comment: text
-      }).then(function (r) {
+      }, cp.my_role === 'client' ? items.values() : {})).then(function (r) {
         btn.removeAttribute('aria-busy');
         if (r.error) { EM.notice(msg, EM.errorText(r.error), 'error'); return; }
         EM.$('#reviewForm').hidden = true;
