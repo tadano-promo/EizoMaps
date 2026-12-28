@@ -38,6 +38,19 @@ const stars = (score) => {
   const full = Math.floor(s + 0.001), half = (s - full) >= 0.5 ? 1 : 0;
   return '★'.repeat(full) + (half ? '⯨' : '') + '☆'.repeat(Math.max(0, 5 - full - half));
 };
+// 「いまの星」と「これまでの評価」。決まりは assets/js/app.js の EM.starStats・supabase/migrations/099 と同じ
+const starStats = (rows) => {
+  const j = new Date(Date.now() + 9 * 3600000);
+  const since = Date.UTC(j.getUTCFullYear() - 1, Math.floor(j.getUTCMonth() / 3) * 3, 1) - 9 * 3600000;
+  const avg = (l) => l.reduce((a, b) => a + Number(b.score), 0) / l.length;
+  const recent = rows.filter((r) => new Date(r.published_at).getTime() >= since);
+  return { rated_count: rows.length, avg_score: rows.length ? avg(rows) : null, now_count: recent.length, now_score: recent.length >= 3 ? avg(recent) : null };
+};
+const starPast = (s) => 'これまで ' + (s.rated_count >= 3 ? `${Number(s.avg_score).toFixed(1)}（${s.rated_count}件）` : `${s.rated_count}件`);
+const starText = (s) => (!s.rated_count ? '評価はまだありません'
+  : (s.now_score != null ? `いまの星 ${Number(s.now_score).toFixed(1)}（直近1年・${s.now_count}件）` : s.now_count ? `評価 ${s.now_count}件` : '最近の評価なし')
+    + (s.rated_count > s.now_count ? `・${starPast(s)}` : ''));
+const starHtml = (s) => `<span class="small${s.rated_count ? '' : ' muted'}">${starText(s)}</span>`;
 // 日本時間の日付（例：2026.10.29）
 const jpDate = (iso) => {
   if (!iso) return '';
@@ -59,7 +72,7 @@ let works = [], reviews = [], stats = [], links = [], packages = [];
 if (creators.length) {
   const ids = creators.map((c) => c.id), uids = creators.map((c) => c.user_id);
   works = await get(`portfolios?select=creator_id,title,description,provider,video_url,release_on,takedown_hold,sort_order,created_at,role,media,purpose,industry,length_label,client_display,client_name,pinned,work_year,credits&visibility=eq.public&creator_id=${inList(ids)}&order=sort_order,created_at.desc`);
-  reviews = await get(`public_reviews?select=reviewee_id,score,comment,reviewer_role,published_at,source,objected,objection_kept&reviewee_id=${inList(uids)}&order=published_at.desc`);
+  reviews = await get(`public_reviews?select=reviewee_id,score,comment,reviewer_role,published_at,source,objected,objection_kept&reviewer_role=eq.client&reviewee_id=${inList(uids)}&order=published_at.desc`);
   stats = await get(`creator_project_stats?select=creator_id,completed_count&creator_id=${inList(ids)}`);
   packages = await get(`creator_packages?select=creator_id,title,description,price_yen,price_from,delivery_days,revisions,sort_order,created_at&creator_id=${inList(ids)}&order=sort_order,created_at`);
   links = await get(`creator_links?select=creator_id,platform,url,label,sort_order,created_at&creator_id=${inList(ids)}&order=sort_order,created_at`);
@@ -110,12 +123,12 @@ for (const c of creators) {
   const completed = (stats.find((s) => s.creator_id === c.id) || {}).completed_count || 0;
   const tags = (c.creator_genres || []).map((g) => gmap[g.genre_id]).filter(Boolean);
   const area = [c.area_pref, c.area_city].filter(Boolean).join(' ');
-  const avg = myReviews.length ? myReviews.reduce((a, b) => a + Number(b.score), 0) / myReviews.length : null;
+  const star = starStats(myReviews);
 
   const path = c.handle ? `/@${c.handle}` : `/creators/${c.id}`;
   const url = SITE + path;
   const name = c.display_name;
-  const ratingText = avg !== null ? `評価 ${avg.toFixed(1)}（${myReviews.length}件）` : '評価はまだありません';
+  const ratingText = starText(star);
   const desc = clip(`${name}${c.name_alt ? '（' + c.name_alt + '）' : ''}${c.headline ? '（' + c.headline + '）' : ''}のプロフィール。${tags.length ? tags.join('・') + '。' : ''}${area ? area + '。' : ''}${ratingText}。${c.bio || ''}`, 150);
   const title = `${name}${c.headline ? '｜' + clip(c.headline, 30) : ''} — Eizo Maps`;
 
@@ -129,9 +142,7 @@ for (const c of creators) {
     ${area ? `<p class="small muted">${esc(area)}</p>` : ''}
   </div>
 </div>
-<div class="head-meta"><div class="row" id="ratingRow">${avg !== null
-    ? `<span class="rating"><span class="score">${avg.toFixed(1)}</span><span class="stars">${stars(avg)}</span><span class="count">${myReviews.length}件の評価</span></span>`
-    : '<span class="small muted">評価はまだありません</span>'}</div>
+<div class="head-meta"><div class="row" id="ratingRow">${starHtml(star)}</div>
 ${tags.length ? `<div class="tags">${tags.map((t) => `<span class="tag tag--accent">${esc(t)}</span>`).join('')}</div>` : ''}</div>
 ${c.bio ? `<div class="bio-box"><p class="profile-bio is-clamped" id="bioText">${esc(c.bio)}</p></div>` : ''}
 <div class="form-actions"><a class="btn btn--primary" href="/request/?creator_id=${esc(c.id)}" rel="nofollow">依頼する</a><a class="btn" href="/messages/?to=${esc(c.id)}" rel="nofollow">メッセージを送る</a></div>`;
@@ -235,11 +246,11 @@ for (const row of companies) {
   const d = await rpc('public_company', { p_client_id: row.id });
   if (!d) continue;
   const rs = d.reviews || [];
-  const avg = rs.length ? rs.reduce((a, b) => a + Number(b.score), 0) / rs.length : 0;
+  const star = starStats(rs);
   const url = `${SITE}/companies/${d.id}`;
   const title = `${d.company}の評価 — Eizo Maps`;
-  const desc = clip(`${d.company}${d.area_pref ? '（' + d.area_pref + '）' : ''}が、Eizo Maps で一緒に仕事をした映像クリエイターから受けた評価：${avg.toFixed(1)}（${rs.length}件）。${rs[0] ? rs[0].comment : ''}`, 150);
-  const head = `<p class="eyebrow">Client</p><h1>${esc(d.company)}</h1>${d.area_pref ? `<p class="small muted">${esc(d.area_pref)}</p>` : ''}<div class="row" id="ratingRow"><span class="rating"><span class="score">${avg.toFixed(1)}</span><span class="stars">${stars(avg)}</span><span class="count">${rs.length}件の評価</span></span></div>`;
+  const desc = clip(`${d.company}${d.area_pref ? '（' + d.area_pref + '）' : ''}が、Eizo Maps で一緒に仕事をした映像クリエイターから受けた評価：${starText(star)}。${rs[0] ? rs[0].comment : ''}`, 150);
+  const head = `<p class="eyebrow">Client</p><h1>${esc(d.company)}</h1>${d.area_pref ? `<p class="small muted">${esc(d.area_pref)}</p>` : ''}<div class="row" id="ratingRow">${starHtml(star)}</div>`;
   const items = rs.map((v) => `<div class="review-item"><div class="review-head"><span class="rating"><span class="stars">${stars(v.score)}</span><span class="count">${Number(v.score).toFixed(1)}</span></span><span class="small muted">クリエイター / ${jpDate(v.published_at)}</span></div>${mark(v)}<p class="small">${esc(v.comment)}</p></div>`).join('\n');
   const ld = {
     '@context': 'https://schema.org', '@type': 'WebPage', url, name: title,
@@ -265,7 +276,7 @@ for (const row of companies) {
 }
 // 一覧ページにも、最初から会社の名前と評価を書き込んでおく
 const cards = companies.length
-  ? `<div class="grid grid--3">${companies.map((c) => `<a class="card creator-card" href="/companies/${esc(c.id)}"><div class="body"><p class="name">${esc(c.company)}</p>${c.area_pref ? `<p class="small muted">${esc(c.area_pref)}</p>` : ''}<span class="rating"><span class="stars">${stars(c.avg_score)}</span><span class="count">${Number(c.avg_score).toFixed(1)}（${c.rated_count}件）</span></span></div></a>`).join('')}</div>`
+  ? `<div class="grid grid--3">${companies.map((c) => `<a class="card creator-card" href="/companies/${esc(c.id)}"><div class="body"><p class="name">${esc(c.company)}</p>${c.area_pref ? `<p class="small muted">${esc(c.area_pref)}</p>` : ''}${starHtml(c)}</div></a>`).join('')}</div>`
   : '<div class="empty">まだ評価の付いた会社はありません。</div>';
 writeFileSync(`${ROOT}/companies/index.html`, cListTemplate.replace('<div id="companyList"></div>', `<div id="companyList">${cards}</div>`));
 sitemapUrls.unshift('  <url><loc>https://eizo-maps.com/companies/</loc><changefreq>daily</changefreq><priority>0.6</priority></url>');

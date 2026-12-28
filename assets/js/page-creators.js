@@ -45,7 +45,7 @@
         .eq('is_published', true)
         .order('updated_at', { ascending: false })
         .limit(300),
-      sb.from('creator_rating_stats').select('user_id,avg_score,rated_count'),
+      sb.from('creator_rating_stats').select('user_id,avg_score,rated_count,now_score,now_count'),
       sb.from('creator_project_stats').select('creator_id,completed_count'),
       sb.rpc('creator_cancel_counts'),
       sb.from('portfolios').select('creator_id,industry,media').eq('visibility', 'public').or('industry.not.is.null,media.not.is.null').limit(5000)
@@ -184,11 +184,7 @@
         el('div', { class: 'body' }, [
           el('p', { class: 'name', text: c.display_name }),
           el('p', { class: 'headline', text: c.headline || '' }),
-          r ? el('span', { class: 'rating' }, [
-                el('span', { class: 'stars', text: EM.stars(r.avg_score) }),
-                el('span', { class: 'count', text: r.avg_score + '（' + r.rated_count + '件）' })
-              ])
-            : el('span', { class: 'small muted', text: '評価はまだありません' }),
+          EM.starLine(r),
           tags,
           meta.length ? el('p', { class: 'small muted', text: meta.join(' / ') }) : null
         ])

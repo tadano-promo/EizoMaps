@@ -30,10 +30,7 @@
             el('div', { class: 'body' }, [
               el('p', { class: 'name', text: c.company }),
               c.area_pref ? el('p', { class: 'small muted', text: c.area_pref }) : null,
-              el('span', { class: 'rating' }, [
-                el('span', { class: 'stars', text: EM.stars(c.avg_score) }),
-                el('span', { class: 'count', text: Number(c.avg_score).toFixed(1) + '（' + c.rated_count + '件）' })
-              ])
+              EM.starLine(c)
             ])
           ]));
         });
@@ -60,16 +57,11 @@
       }
       document.title = d.company + 'の評価 — Eizo Maps';
       var rows = d.reviews || [];
-      var avg = rows.length ? rows.reduce(function (a, b) { return a + Number(b.score); }, 0) / rows.length : 0;
       EM.clear(box);
       box.appendChild(el('p', { class: 'eyebrow', text: 'Client' }));
       box.appendChild(el('h1', { text: d.company }));
       if (d.area_pref) box.appendChild(el('p', { class: 'small muted', text: d.area_pref }));
-      box.appendChild(el('div', { class: 'row', id: 'ratingRow' }, el('span', { class: 'rating' }, [
-        el('span', { class: 'score', text: avg.toFixed(1) }),
-        el('span', { class: 'stars', text: EM.stars(avg) }),
-        el('span', { class: 'count', text: rows.length + '件の評価' })
-      ])));
+      box.appendChild(el('div', { class: 'row', id: 'ratingRow' }, EM.starBox(EM.starStats(rows))));
       // 途中キャンセルの記録（2026-11-25 翠くん。数だけ。個別の案件は出さない）
       var cancelBox = el('div', { class: 'cancel-record-slot' });
       box.appendChild(cancelBox);

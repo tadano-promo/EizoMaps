@@ -445,6 +445,80 @@
     var half = (s - full) >= 0.5 ? 1 : 0;
     return '★'.repeat(full) + (half ? '⯨' : '') + '☆'.repeat(Math.max(0, 5 - full - half));
   };
+  /* 「いまの星」と「これまでの評価」（2026-12-28）
+     いまの星＝直近1年の平均。古い評価が外れるのは 1・4・7・10月の1日（日本時間）。3件そろうまで数字は出さない。
+     計算の決まりは supabase/migrations/099_star_now.sql の star_since と同じにする */
+  EM.STAR_MIN = 3;
+  EM.STAR_ITEMS = [['score_quality', '仕上がり'], ['score_process', '段取り'], ['score_contact', '連絡']];
+  EM.starWindow = function (now) {
+    var j = new Date((now ? now.getTime() : Date.now()) + 9 * 3600000);
+    var y = j.getUTCFullYear(), q = Math.floor(j.getUTCMonth() / 3) * 3;
+    var next = new Date(Date.UTC(y, q + 3, 1));
+    return { since: Date.UTC(y - 1, q, 1) - 9 * 3600000, nextLabel: (next.getUTCMonth() + 1) + '月1日' };
+  };
+  EM.starStats = function (rows) {
+    var w = EM.starWindow();
+    function avg(list, key) { return list.reduce(function (a, b) { return a + Number(b[key]); }, 0) / list.length; }
+    var recent = rows.filter(function (r) { return new Date(r.published_at).getTime() >= w.since; });
+    return {
+      rated_count: rows.length, avg_score: rows.length ? avg(rows, 'score') : null,
+      now_count: recent.length, now_score: recent.length >= EM.STAR_MIN ? avg(recent, 'score') : null,
+      next: w.nextLabel,
+      items: EM.STAR_ITEMS.map(function (it) {
+        var l = recent.filter(function (r) { return r[it[0]] != null; });
+        return l.length >= EM.STAR_MIN ? [it[1], avg(l, it[0])] : null;
+      }).filter(Boolean)
+    };
+  };
+  function starPast(s) { return 'これまで ' + (s.rated_count >= EM.STAR_MIN ? Number(s.avg_score).toFixed(1) + '（' + s.rated_count + '件）' : s.rated_count + '件'); }
+  // 一覧のカード用（短い形）
+  EM.starLine = function (s) {
+    var el = EM.el;
+    if (!s || !s.rated_count) return el('span', { class: 'small muted', text: '評価はまだありません' });
+    var has = s.now_score != null;
+    return el('span', { class: 'star-line' }, [
+      has ? el('span', { class: 'rating' }, [
+              el('span', { class: 'count', text: 'いまの星' }),
+              el('span', { class: 'star-line__now', text: '★ ' + Number(s.now_score).toFixed(1) }),
+              el('span', { class: 'count', text: '直近1年・' + s.now_count + '件' })])
+          : el('span', { class: 'small', text: s.now_count ? '評価 ' + s.now_count + '件（星は' + EM.STAR_MIN + '件から）' : '最近の評価なし' }),
+      s.rated_count > s.now_count ? el('span', { class: 'small muted', text: starPast(s) }) : null
+    ]);
+  };
+  // プロフィール・会社のページ・マイページ用（大きい形）
+  EM.starBox = function (s) {
+    var el = EM.el, has = s.now_score != null;
+    return el('div', { class: 'star-box' }, [
+      el('div', { class: 'star-box__main' }, [
+        el('div', {}, [
+          el('p', { class: 'small muted', text: 'いまの星' }),
+          has ? el('p', { class: 'star-box__now', text: '★ ' + Number(s.now_score).toFixed(1) })
+              : el('p', { class: 'star-box__none', text: s.now_count ? '評価 ' + s.now_count + '件' : '最近の評価なし' })
+        ]),
+        el('div', { class: 'star-box__side small muted' }, [
+          el('p', { text: '直近1年・' + s.now_count + '件' }),
+          el('p', { text: has || !s.now_count ? '次の見直し ' + s.next : '星は' + EM.STAR_MIN + '件から出ます' })
+        ])
+      ]),
+      s.items.length ? el('dl', { class: 'star-box__items' }, s.items.map(function (it) {
+        return el('div', {}, [el('dt', { text: it[0] }), el('dd', { text: it[1].toFixed(1) })]);
+      })) : null,
+      el('p', { class: 'star-box__past small' }, [el('span', { class: 'muted', text: 'これまでの評価' }),
+        el('span', { text: s.rated_count >= EM.STAR_MIN ? s.avg_score.toFixed(1) + '（' + s.rated_count + '件）' : s.rated_count + '件' })])
+    ]);
+  };
+  // 項目ごとの星の入力（任意）。values() で書き込む形にして返す
+  EM.starItemInputs = function () {
+    var el = EM.el, sel = {};
+    var node = el('fieldset', { class: 'star-items' }, [el('legend', { class: 'label', text: '項目ごとの星（任意）' }),
+      el('div', { class: 'star-items__row' }, EM.STAR_ITEMS.map(function (it) {
+        var s = sel[it[0]] = el('select', {}, [el('option', { value: '', text: '選ばない' })].concat([5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1].map(function (n) {
+          return el('option', { value: String(n), text: '★ ' + n.toFixed(1) });
+        })));
+        return el('label', { class: 'field' }, [el('span', { class: 'small', text: it[1] }), s]);
+      }))]);
+    return { node: node, values: function () { var o = {}; EM.STAR_ITEMS.forEach(function (it) { if (sel[it[0]].value) o[it[0]] = Number(sel[it[0]].value); }); return o; } };
+  };
   EM.initials = function (name) { return (String(name || '?').trim()[0] || '?').toUpperCase(); };
   EM.date = function (iso) {
     if (!iso) return '';

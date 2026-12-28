@@ -485,7 +485,7 @@
         if (!u) {
           box.appendChild(el('p', { class: 'small muted' }, [
             'このクリエイターに依頼したことがある方は、',
-            el('a', { href: '/auth/?next=' + encodeURIComponent(location.pathname + location.search), text: 'ログイン' }),
+            el('a', { href: '/auth/?next=' + encodeURIComponent(location.pathname + location.search + '#reviewWrite'), text: 'ログイン' }),
             'すると評価を書けます。'
           ]));
           return;
@@ -501,6 +501,7 @@
               return;
             }
             box.appendChild(buildForm(u, c));
+            if (location.hash === '#reviewWrite') setTimeout(function () { box.scrollIntoView({ block: 'center' }); }, 600);
           });
       }).catch(function () {});
     }
@@ -514,6 +515,7 @@
       [5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1].forEach(function (n) {
         scoreSel.appendChild(el('option', { value: String(n), text: EM.stars(n) + '  ' + n.toFixed(1) }));
       });
+      var items = EM.starItemInputs();
       var comment = el('textarea', { maxlength: '2000', rows: '5', placeholder: '依頼した内容、進め方、仕上がりなど（20文字以上）' });
       var note = el('input', { type: 'text', maxlength: '300', placeholder: '例：2026年8月 飲食店のSNS動画3本' });
       var agree = el('input', { type: 'checkbox' });
@@ -521,6 +523,7 @@
 
       form.appendChild(el('p', { class: 'small muted', text: 'Eizo Maps の外で依頼し、取引が完了した方向けです。送った評価は運営が確認してから公開されます。' }));
       form.appendChild(el('label', { class: 'field' }, [el('span', { class: 'label', text: '評価' }), scoreSel]));
+      form.appendChild(items.node);
       form.appendChild(el('label', { class: 'field' }, [el('span', { class: 'label', text: 'コメント（公開されます・20〜2000文字）' }), comment]));
       form.appendChild(el('label', { class: 'field' }, [
         el('span', { class: 'label', text: '取引の概要（公開されません・運営の確認用）' }), note,
@@ -538,10 +541,10 @@
         if (nt.length < 5) { EM.notice(msg, '取引の概要を5文字以上で書いてください（公開はされません）。', 'error'); return; }
         if (!agree.checked) { EM.notice(msg, '内容の確認にチェックを入れてください。', 'error'); return; }
         send.setAttribute('aria-busy', 'true');
-        sb.from('reviews').insert({
+        sb.from('reviews').insert(Object.assign({
           reviewer_id: u.id, reviewee_id: c.user_id, reviewer_role: 'client',
           score: Number(scoreSel.value), comment: cm, source: 'external', external_note: nt
-        }).then(function (r) {
+        }, items.values())).then(function (r) {
           if (r.error) throw r.error;
           EM.notice(msg, '');
           EM.clear(wrap);
@@ -667,7 +670,7 @@
         num(String(S.completed), 'Eizo Maps での完了'),
         c.years_of_experience != null ? num(c.years_of_experience + '年', '経験') : null,
         c.response_time_hours != null ? num(c.response_time_hours + '時間', '返信の目安') : null,
-        S.reviews.length ? num(S.avg.toFixed(1), '評価（' + S.reviews.length + '件）') : null
+        S.star && S.star.now_score != null ? num(S.star.now_score.toFixed(1), 'いまの星（' + S.star.now_count + '件）') : null
       ]);
 
       var page = el('div', { class: 'pitch-page' });
@@ -804,10 +807,10 @@
 
     function loadReviews(userId) {
       sb.from('public_reviews')
-        .select('id,score,comment,reviewer_role,published_at,source,objected,objection_kept')
-        .eq('reviewee_id', userId)
+        .select('id,score,score_quality,score_process,score_contact,comment,reviewer_role,published_at,source,objected,objection_kept')
+        .eq('reviewee_id', userId).eq('reviewer_role', 'client')
         .order('published_at', { ascending: false })
-        .limit(50)
+        .limit(1000)
         .then(function (r) {
           var sec = EM.$('#reviewSection'), list = EM.$('#reviewList');
           sec.hidden = false;
@@ -816,17 +819,12 @@
           S.reviews = rows;
           if (!rows.length) { list.appendChild(el('div', { class: 'empty', text: 'まだ評価はありません。' })); return; }
 
-          var avg = rows.reduce(function (a, b) { return a + Number(b.score); }, 0) / rows.length;
-          S.avg = avg;
+          S.star = EM.starStats(rows);
           refreshPitch();
           var rr = EM.$('#ratingRow');
           if (rr) {
             EM.clear(rr);
-            rr.appendChild(el('span', { class: 'rating' }, [
-              el('span', { class: 'score', text: avg.toFixed(1) }),
-              el('span', { class: 'stars', text: EM.stars(avg) }),
-              el('span', { class: 'count', text: rows.length + '件の評価' })
-            ]));
+            rr.appendChild(EM.starBox(S.star));
           }
 
           rows.forEach(function (v) {

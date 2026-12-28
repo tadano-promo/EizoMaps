@@ -2756,3 +2756,22 @@ body[data-mode="client"] .nt.is-unread .nt__ico { color: var(--client); }
 .about-two .card--creator { border-top: 3px solid var(--accent); }
 @media (max-width: 760px) { .about-two { grid-template-columns: 1fr; } }
 .about-doc a:not(.btn), .top-promise a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+
+/* いまの星／これまでの評価（2026-12-28） */
+.star-line { display: flex; flex-direction: column; gap: 2px; }
+.star-line__now { color: var(--accent); font-weight: 700; font-size: 16px; }
+.star-box { width: 100%; max-width: 420px; border: 1px solid var(--border, #2a2a36); border-radius: 10px; padding: 14px 16px; margin: 4px 0 12px; }
+.star-box p { margin: 0; }
+.star-box__main { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.star-box__side { text-align: right; }
+.star-box__now { color: var(--accent); font-size: 34px; font-weight: 700; line-height: 1.25; }
+.star-box__none { font-size: 18px; font-weight: 700; line-height: 1.6; }
+.star-box__items { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 12px 0 0; }
+.star-box__items div { display: flex; gap: 8px; align-items: baseline; }
+.star-box__items dt { font-size: 13px; }
+.star-box__items dd { margin: 0; color: var(--accent); font-weight: 700; }
+.star-box__past { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--border, #2a2a36); margin-top: 12px !important; padding-top: 10px; }
+.star-items { border: 0; padding: 0; margin: 0; min-width: 0; }
+.star-items__row { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-top: 6px; }
+.star-ask { margin: 0 0 20px; }
+.star-ask h3 { margin-top: 0; }
