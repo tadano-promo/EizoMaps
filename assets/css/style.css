@@ -2745,5 +2745,14 @@ body[data-mode="client"] .nt.is-unread .nt__ico { color: var(--client); }
 .top-join { margin-top: 26px; }
 .top-promise p { color: #c9c9d6; }
 @media (max-width: 760px) { .pc-br { display: none; } }
-.btn--client { background: var(--client); border-color: var(--client); color: #0a0a0f; }
-.btn--client:hover { filter: brightness(1.08); }
+
+/* Eizo Maps って何？（/about/・2026-12-28） */
+.about-lead { font-size: clamp(16px, 1.8vw, 18px); color: #c9c9d6; }
+.about-two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.about-two .card { display: flex; flex-direction: column; }
+.about-two .card h3 { margin-top: 0; }
+.about-two .card .btn { margin-top: auto; align-self: flex-start; }
+.about-two .card--client { border-top: 3px solid var(--client); }
+.about-two .card--creator { border-top: 3px solid var(--accent); }
+@media (max-width: 760px) { .about-two { grid-template-columns: 1fr; } }
+.about-doc a:not(.btn), .top-promise a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
